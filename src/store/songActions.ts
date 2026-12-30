@@ -8,7 +8,7 @@
  * numa função só; a tela apenas despacha.
  */
 
-import type { SongSettings } from './db'
+import { DEFAULT_SETTINGS, type SongSettings } from './db'
 
 export const BPM_MIN = 30
 export const BPM_MAX = 240
@@ -76,8 +76,25 @@ export type SongAction =
   | { type: 'overrideChord'; original: string; symbol: string }
   | { type: 'clearOverride'; original: string }
   | { type: 'clearAllOverrides' }
+  | { type: 'restoreDefaults' }
   | { type: 'setPreferredVoicing'; symbol: string; fingerprint: string }
   | { type: 'toggleManualChordToken'; token: string }
+
+/**
+ * O que muda a cifra exibida em relação à original. Andamento, batida, rolagem,
+ * afinação e digitações ficam de fora: são da execução, não uma alteração da cifra.
+ */
+const CIFRA_FIELDS = ['transpose', 'capo', 'simplifyLevel', 'threshold', 'paletteId', 'overrides'] as const
+
+/** true quando "restaurar" teria algo a desfazer nesta música. */
+export function cifraChanged(s: SongSettings): boolean {
+  return s.transpose !== 0 || s.capo !== 0 || s.simplifyLevel !== 0 || s.paletteId !== DEFAULT_SETTINGS.paletteId || Object.keys(s.overrides).length > 0
+}
+
+/** Valores atuais desses campos, para o "Desfazer". */
+export function cifraSnapshot(s: SongSettings): Partial<SongSettings> {
+  return Object.fromEntries(CIFRA_FIELDS.map((k) => [k, s[k]]))
+}
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Number.isFinite(n) ? n : min))
 
@@ -128,6 +145,8 @@ export function songSettingsPatch(s: SongSettings, action: SongAction): Partial<
     }
     case 'clearAllOverrides':
       return { overrides: {} }
+    case 'restoreDefaults':
+      return Object.fromEntries(CIFRA_FIELDS.map((k) => [k, DEFAULT_SETTINGS[k]]))
     case 'setPreferredVoicing':
       return { preferredVoicings: { ...s.preferredVoicings, [action.symbol]: action.fingerprint } }
     case 'toggleManualChordToken': {

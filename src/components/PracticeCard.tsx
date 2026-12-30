@@ -9,6 +9,7 @@ import { CheckIcon, FireIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { DB } from '../store/db'
 import { formatPracticeTotal } from '../store/practiceSummary'
 import { practiceStreak, songsToPractice, weekPracticeMs } from '../store/practiceGoals'
+import { useBackLayer } from '../native/backLayers'
 
 export const GOAL_PRESETS = [30, 60, 90, 150, 300]
 
@@ -18,6 +19,7 @@ export function PracticeCard({ db, onOpen, onSetGoal }: {
   onSetGoal: (minutes: number) => void
 }) {
   const [goalOpen, setGoalOpen] = useState(false)
+  useBackLayer(goalOpen, () => setGoalOpen(false))
   const now = Date.now()
   const weekMs = weekPracticeMs(db.practiceDays, now)
   const streak = practiceStreak(db.practiceDays, now)

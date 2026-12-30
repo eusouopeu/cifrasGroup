@@ -2,7 +2,7 @@
 
 Quando ler: ao criar ou mexer em tela, componente, ícone, CSS, abas, Configurações, listas, busca ou arquivos gerados.
 Fonte de verdade para: padrões visuais e de interação já existentes no app.
-Atualizado em: 14/10/2026 (movido do `CLAUDE.md`).
+Atualizado em: 30/12/2026 (movido do `CLAUDE.md`).
 
 ## Particularidade técnica de ícones
 
@@ -52,6 +52,14 @@ gesto, exigida pelas diretrizes de acessibilidade: toda ação por gesto precisa
 de equivalente por toque/teclado). Painel de ações fica com `aria-hidden` e
 `tabIndex={-1}` quando fechado. Reaproveitar esse padrão para qualquer lista
 de cards que precise do mesmo tipo de ação secundária.
+
+## Voltar do Android e tela de erro
+
+`native/backLayers.ts` guarda a pilha de camadas abertas. Painel, folha, balão ou
+modo novo que cobre a tela chama `useBackLayer(aberto, fechar)`; sem isso o voltar
+fecha a camada de baixo. Editar a cifra e importar perguntam antes de descartar
+texto. `components/ErrorScreen.tsx` envolve o app: erro de desenho mostra a
+mensagem com tentar de novo, recarregar e copiar, em vez da tela em branco.
 
 ## Barra de abas sem rótulo
 

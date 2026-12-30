@@ -4,6 +4,7 @@ import type { Song } from '../store/db'
 import { buildMedleyRaw, medleyTitle, type MedleyPart } from '../cifra/medley'
 import { listSections } from '../cifra/sections'
 import { parseCifra } from '../cifra/parse'
+import { useBackLayer } from '../native/backLayers'
 
 /**
  * Folha de criar medley a partir das músicas de uma lista, na ordem em que a
@@ -19,6 +20,7 @@ export function MedleySheet({ songs, onCreate, onClose }: {
     () => Object.fromEntries(songs.map((s) => [s.id, listSections(parseCifra(s.raw, undefined, new Set(s.settings.manualChordTokens)))])),
     [songs],
   )
+  useBackLayer(true, onClose)
   // por padrão nada marcado: o medley costuma ser um trecho de cada música
   const [picked, setPicked] = useState<Record<string, number[] | 'all' | null>>({})
   const [title, setTitle] = useState('')

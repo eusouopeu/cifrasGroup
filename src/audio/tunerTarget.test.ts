@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tunerTarget } from './tunerTarget'
+import { tunedVerdict, tunerTarget } from './tunerTarget'
 
 // E2 A2 D3 G3 B3 E4
 const STANDARD = [82.41, 110, 146.83, 196, 246.94, 329.63]
@@ -27,5 +27,11 @@ describe('tunerTarget', () => {
   it('cromático mede contra a nota mais próxima, sem corda', () => {
     expect(tunerTarget(440, STANDARD, 'chromatic', 0)).toEqual({ stringIndex: null, cents: 0 })
     expect(tunerTarget(452, STANDARD, 'chromatic', 0).cents).toBe(47)
+  })
+})
+
+describe('tunedVerdict', () => {
+  it('marca perto do alvo, desmarca longe e ignora a faixa do meio', () => {
+    expect([0, -5, 9, -15, 16, -80].map(tunedVerdict)).toEqual(['tuned', 'tuned', null, null, 'lost', 'lost'])
   })
 })

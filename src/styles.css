@@ -254,7 +254,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .panel h3 { font-size: .95rem; }
 
 /* painéis de configuração viram uma folha sobreposta à cifra, não empurram o texto */
-.panel-sheet { position: relative; padding-top: 2.2rem; }
+.panel-sheet { position: relative; padding-top: 3.2rem; } /* folga do X: o "+1 semitom" ficava por baixo dele */
 .panel-sheet .panel { max-height: none; overflow: visible; border-bottom: none; padding: 0; }
 .panel-sheet .panel h3 { position: static; margin: 0 0 .5rem; padding: 0; background: none; }
 .panel-sheet-close { position: absolute; top: .3rem; right: .3rem; z-index: 1; }

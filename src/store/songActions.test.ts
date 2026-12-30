@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cifraChanged, cifraSnapshot } from './songActions'
 import { DEFAULT_SETTINGS, type SongSettings } from './db'
 import { BPM_MAX, BPM_MIN, changesKeyManually, songSettingsPatch, SCROLL_MAX } from './songActions'
 
@@ -60,5 +61,20 @@ describe('changesKeyManually', () => {
     expect(changesKeyManually({ type: 'resetKey' })).toBe(true)
     expect(changesKeyManually({ type: 'setCapo', capo: 3 })).toBe(false)
     expect(changesKeyManually({ type: 'setPalette', id: 'bossa' })).toBe(false)
+  })
+})
+
+describe('restaurar a cifra', () => {
+  const s = base({ transpose: 3, capo: 2, simplifyLevel: 1, paletteId: 'jazz', overrides: { C: 'Am' }, bpm: 120, tuning: 'dropD' })
+
+  it('volta ao original sem mexer em andamento e afinação', () => {
+    const next = { ...s, ...songSettingsPatch(s, { type: 'restoreDefaults' }) }
+    expect(cifraChanged(next)).toBe(false)
+    expect(next).toMatchObject({ transpose: 0, capo: 0, bpm: 120, tuning: 'dropD' })
+  })
+
+  it('o desfazer devolve tudo como estava', () => {
+    const next = { ...s, ...songSettingsPatch(s, { type: 'restoreDefaults' }) }
+    expect({ ...next, ...cifraSnapshot(s) }).toEqual(s)
   })
 })

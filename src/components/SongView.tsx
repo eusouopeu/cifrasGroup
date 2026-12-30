@@ -7,7 +7,7 @@ import { nameOf, preferFlatsForKey } from '../theory/notes'
 import { guessPaletteFromSymbols, PALETTES } from '../theory/palettes'
 import { tuningById, type Tuning } from '../theory/tunings'
 import type { Song, SongSettings } from '../store/db'
-import { bpmScrollPxPerSecond, DEFAULT_BEATS_PER_LINE, manualScrollPxPerSecond, SCROLL_MAX } from '../store/songActions'
+import { bpmScrollPxPerSecond, cifraChanged, cifraSnapshot, DEFAULT_BEATS_PER_LINE, manualScrollPxPerSecond, SCROLL_MAX } from '../store/songActions'
 import { useDisplayDefaults } from './DisplayControls'
 import { CifraText } from './CifraText'
 import { Recorder } from './Recorder'
@@ -42,6 +42,7 @@ import {
 import type { RecordingKind } from '../store/recordings'
 import { chordEvents, soundingShift } from '../store/chordFollow'
 import { useChordFollow } from './song/useChordFollow'
+import { useBackLayer } from '../native/backLayers'
 
 type Panel = null | 'tom' | 'simplificar' | 'cor' | 'ritmo' | 'acordes' | 'notas' | 'gravar'
 
@@ -168,7 +169,7 @@ export function SongView({
   }
 
   const enterPlayMode = () => {
-    // o gravador flutuante fica: fechá-lo descartaria a gravação em andamento
+    // o gravador flutuante fica: fechá-lo encerraria a gravação em andamento
     setPanel((p) => (p === 'gravar' ? p : null))
     setChordStrip(null)
     setInspect(null)
@@ -196,6 +197,24 @@ export function SongView({
     void saveAppFile('cifras', `${song.title || 'cifra'}.txt`, savedText).then((res) => {
       showToast(res.savedToDevice ? 'Cifra atualizada e salva em Documentos/CifrasGroup.' : 'Cifra atualizada.')
     })
+  }
+
+  // voltar do Android: a música é a camada de baixo; o resto fecha na ordem inversa em que abriu
+  useBackLayer(true, onBack)
+  useBackLayer(playMode, exitPlayMode)
+  useBackLayer(panel !== null, () => setPanel(null))
+  useBackLayer(chordStrip !== null, () => setChordStrip(null))
+  useBackLayer(inspect !== null, () => setInspect(null))
+  useBackLayer(editingTitle, () => setEditingTitle(false))
+  useBackLayer(editingRaw, () => {
+    if (rawDraft !== song.raw && !window.confirm('Descartar as mudanças no texto da cifra?')) return
+    setEditingRaw(false)
+  })
+
+  const restoreDefaults = () => {
+    const before = cifraSnapshot(s)
+    dispatch({ type: 'restoreDefaults' })
+    showToast('Cifra de volta ao original.', { actionLabel: 'Desfazer', onAction: () => onChange(before) })
   }
 
   const mapSymbol = (orig: string) => view.map.get(orig) ?? orig
@@ -300,6 +319,7 @@ export function SongView({
           PALETTES.find((p) => p.id === (s.paletteId === 'original' ? guessedPaletteId : s.paletteId))?.name ?? 'Original'
         } />
         <ToolButton active={panel === 'ritmo'} onClick={() => togglePanel('ritmo')} label="Ritmo" value={rhythm?.name ?? 'Nenhum'} />
+        {cifraChanged(s) && <ToolButton active={false} onClick={restoreDefaults} label="Cifra" value="Restaurar" />}
       </nav>}
 
       {chordStrip && (

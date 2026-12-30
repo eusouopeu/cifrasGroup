@@ -10,6 +10,7 @@ import { TabBar, type LibraryTab } from './components/TabBar'
 import { ImportView } from './components/ImportView'
 import { SongView } from './components/SongView'
 import { useToast } from './components/Toast'
+import { useAndroidBack, useBackLayer } from './native/backLayers'
 import { initShareTarget } from './native/shareTarget'
 import { saveAppFile } from './native/fileStorage'
 import { DEFAULT_PRACTICE, DEFAULT_SETTINGS, loadDBAsync, mergeDB, newId, saveDBAsync, type DB, type SongSettings } from './store/db'
@@ -151,6 +152,14 @@ export default function App() {
       }),
     [],
   )
+
+  // painéis e telas abertas têm camada própria; aqui só sobra a biblioteca
+  useAndroidBack(() => {
+    if (route.view === 'library' && libraryTab === 'inicio') return false
+    setRoute({ view: 'library' })
+    setLibraryTab('inicio')
+    return true
+  })
 
   if (!db) return <div className="empty">Carregando…</div>
 
@@ -473,6 +482,7 @@ function ImportChoiceSheet({ songCount, recordingCount, onChoose, onClose }: {
   onChoose: (mode: 'merge' | 'replace') => void
   onClose: () => void
 }) {
+  useBackLayer(true, onClose)
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet small" onClick={(e) => e.stopPropagation()}>
@@ -507,6 +517,7 @@ function ListPicker({ db, onPick, onCreate, onClose }: {
   onClose: () => void
 }) {
   const [name, setName] = useState('')
+  useBackLayer(true, onClose)
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet small" onClick={(e) => e.stopPropagation()}>

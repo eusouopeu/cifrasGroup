@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { ArrowPathIcon, MicrophoneIcon, StopIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, CheckIcon, MicrophoneIcon, StopIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { nameOf, SHARP_NAMES } from '../theory/notes'
 import { stringFrequencies, tuningById, type Tuning } from '../theory/tunings'
 import { pluckNote } from '../audio/pluck'
 import { getEssentia, pitchFromBuffer } from '../audio/analysis'
 import { stabilizeCents } from '../audio/pitchDisplay'
-import { tunerTarget, type TunerMode } from '../audio/tunerTarget'
+import { IN_TUNE_CENTS, tunedVerdict, tunerTarget, type TunerMode } from '../audio/tunerTarget'
 import { Ajuda } from './Ajuda'
+import { useBackLayer } from '../native/backLayers'
 
 const STANDARD_TUNING = tuningById('standard')
 const MODE_KEY = 'cifrasgroup:tunerMode'
@@ -40,6 +41,8 @@ const PITCH_HISTORY_SIZE = 12
 const PITCH_SMOOTHING = 0.12
 /** abaixo disso o sinal é silêncio — nem vale rodar a detecção de altura */
 const RMS_THRESHOLD = 0.01
+/** a leitura precisa parar numa corda por esse tempo para ganhar ou perder o ✓ */
+const TUNED_HOLD_MS = 700
 
 function rmsOf(buf: Float32Array): number {
   let sum = 0
@@ -88,6 +91,10 @@ export function Tuner({ onClose, tuning = STANDARD_TUNING, embedded = false }: {
   const [attempt, setAttempt] = useState(0)
   const [mode, setModeState] = useState<TunerMode>(loadMode)
   const [selected, setSelected] = useState(0)
+  // cordas já afinadas nesta escuta; recomeça ao ligar o microfone ou trocar de afinação
+  const [tuned, setTuned] = useState<ReadonlySet<number>>(new Set())
+  useBackLayer(!embedded, () => onClose?.())
+  useBackLayer(permHelpOpen, () => setPermHelpOpen(false))
   const setMode = (m: TunerMode) => {
     setModeState(m)
     try { localStorage.setItem(MODE_KEY, m) } catch { /* sem armazenamento: só não lembra */ }
@@ -200,7 +207,25 @@ export function Tuner({ onClose, tuning = STANDARD_TUNING, embedded = false }: {
   // mais próxima — que é a leitura estabilizada de sempre
   const target = reading ? tunerTarget(reading.freq, targetFreqs, mode, selected) : null
   const deviation = reading && target ? (mode === 'chromatic' ? reading.cents : target.cents) : 0
-  const inTune = reading !== null && Math.abs(deviation) <= 5
+  const inTune = reading !== null && Math.abs(deviation) <= IN_TUNE_CENTS
+  const tunedString = target?.stringIndex ?? null
+  const verdict = tunedString === null ? null : tunedVerdict(deviation)
+  useEffect(() => {
+    if (tunedString === null || verdict === null) return
+    const timer = window.setTimeout(() => {
+      setTuned((prev) => {
+        if (prev.has(tunedString) === (verdict === 'tuned')) return prev
+        const next = new Set(prev)
+        if (verdict === 'tuned') next.add(tunedString)
+        else next.delete(tunedString)
+        return next
+      })
+    }, TUNED_HOLD_MS)
+    return () => window.clearTimeout(timer)
+  }, [tunedString, verdict])
+  const tuningKey = tuning.strings.join()
+  useEffect(() => setTuned(new Set()), [tuningKey])
+  const allTuned = tuned.size === tuning.stringNames.length
   const clampedCents = Math.max(-50, Math.min(50, deviation))
   const targetLabel = target?.stringIndex != null
     ? `${6 - target.stringIndex}ª corda (${tuning.stringNames[target.stringIndex]})`
@@ -235,26 +260,32 @@ export function Tuner({ onClose, tuning = STANDARD_TUNING, embedded = false }: {
             <button
               key={i}
               type="button"
-              className={`font-mono text-[.82rem] border rounded-md py-1 px-2 cursor-pointer ${
+              className={`relative font-mono text-[.82rem] border rounded-md py-1 px-2 cursor-pointer ${
                 match
                   ? 'border-accent2 text-accent2 font-bold bg-[color-mix(in_srgb,var(--accent2)_16%,var(--bg3))]'
                   : 'bg-bg3 border-line text-dim hover:border-accent hover:text-fg'
               }`}
               onClick={() => { if (mode === 'string') setSelected(i); pluckNote(targetFreqs[i]) }}
               aria-pressed={mode === 'string' ? selected === i : undefined}
-              aria-label={mode === 'string' ? `Afinar a ${6 - i}ª corda (${name}) e ouvir a nota` : `Tocar a nota da ${6 - i}ª corda (${name})`}
+              aria-label={`${mode === 'string' ? `Afinar a ${6 - i}ª corda (${name}) e ouvir a nota` : `Tocar a nota da ${6 - i}ª corda (${name})`}${tuned.has(i) ? ', já afinada' : ''}`}
               title={`Ouvir ${name} — ${targetFreqs[i].toFixed(1)} Hz`}
             >
               {name}
+              {tuned.has(i) && (
+                <span className="absolute -top-[7px] -right-[7px] grid place-items-center w-[15px] h-[15px] rounded-full bg-[var(--ok)] text-bg [&>svg]:w-[10px] [&>svg]:h-[10px] [&>svg]:[stroke-width:3.5]">
+                  <CheckIcon aria-hidden />
+                </span>
+              )}
             </button>
           )
         })}
       </div>
+      {allTuned && <p className="hint small center" role="status">Todas as cordas afinadas.</p>}
 
       <div className="flex justify-center my-3">
         <button
           className={`btn${listenOn ? '' : ' primary'} [&>svg]:w-[18px] [&>svg]:h-[18px] flex items-center gap-2`}
-          onClick={() => setListenOn((v) => !v)}
+          onClick={() => { if (!listenOn) setTuned(new Set()); setListenOn((v) => !v) }}
           aria-pressed={listenOn}
         >
           {listenOn ? <><StopIcon /> parar de escutar</> : <><MicrophoneIcon /> começar a escutar</>}

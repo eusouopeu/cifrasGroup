@@ -17,6 +17,17 @@ export interface TunerTarget {
   cents: number
 }
 
+/** até aqui a corda conta como afinada */
+export const IN_TUNE_CENTS = 5
+/** só a partir daqui uma corda já marcada perde a marca (a nota muda alguns cents ao decair) */
+const LOST_TUNE_CENTS = 15
+
+/** O que uma leitura estável diz da marca ✓ da corda: ganha, perde ou não muda. */
+export function tunedVerdict(cents: number): 'tuned' | 'lost' | null {
+  const off = Math.abs(cents)
+  return off <= IN_TUNE_CENTS ? 'tuned' : off > LOST_TUNE_CENTS ? 'lost' : null
+}
+
 function centsBetween(freq: number, target: number): number {
   return 1200 * Math.log2(freq / target)
 }

@@ -9,6 +9,9 @@ aberto fica em [pendencias.md](pendencias.md).
 
 | Data | Decisão | Detalhe em |
 |---|---|---|
+| 30/12/2026 | Voltar do Android fecha a última camada aberta, depois volta ao Início e só então sai | `docs/interface.md` |
+| 30/12/2026 | "Restaurar" desfaz tom, capotraste, simplificação, emoção e trocas de acorde; não mexe em andamento, batida, rolagem, afinação e digitações | `docs/musica-e-pratica.md` |
+| 30/12/2026 | Corda ganha ✓ no afinador após 0,7 s a até 5 cents do alvo e o perde após 0,7 s a mais de 15 | `docs/musica-e-pratica.md` |
 | 30/12/2026 | Prática conta a música aberta, com ou sem metrônomo; para após 10 min sem toque nem rolagem e ignora sessões com menos de 1 min | `docs/musica-e-pratica.md` |
 | 30/12/2026 | A tela fica acesa sempre que há música aberta | `docs/musica-e-pratica.md` |
 | 30/12/2026 | Modo tocar: um toque deixa só a cifra e a rolagem; o gravador em uso permanece | `docs/musica-e-pratica.md` |

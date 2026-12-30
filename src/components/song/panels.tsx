@@ -486,7 +486,7 @@ export function NotesPanel({ song, onNotesChange, onTagsChange }: {
       {practice.count > 0 && (
         <p className="hint small">
           Praticada <strong>{practice.count}</strong> {practice.count === 1 ? 'vez' : 'vezes'}
-          {' '}(<strong>{formatPracticeTime(practice.totalMs)}</strong> com o metrônomo ligado)
+          {' '}(<strong>{formatPracticeTime(practice.totalMs)}</strong> de prática)
           {practice.lastPlayedAt && <>, última vez em {new Date(practice.lastPlayedAt).toLocaleDateString('pt-BR')}</>}.
         </p>
       )}

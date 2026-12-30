@@ -6,6 +6,7 @@ import { nameOf } from '../theory/notes'
 import { allVoicings } from '../theory/voicings'
 import { useToast } from './Toast'
 import { Ajuda } from './Ajuda'
+import { useBackLayer } from '../native/backLayers'
 
 export function ImportView({ onImport, onCancel, initialUrl }: {
   onImport: (data: { title: string; artist: string; source: string | null; raw: string }) => void
@@ -103,6 +104,12 @@ export function ImportView({ onImport, onCancel, initialUrl }: {
 
   const linkBusy = linkStatus === 'loading' || quickStatus === 'loading'
   const cancelImport = () => abortRef.current?.abort()
+
+  // o gesto de voltar escapa fácil: não joga fora uma cifra colada sem perguntar
+  useBackLayer(true, () => {
+    if (raw.trim() && !window.confirm('Sair sem salvar esta cifra?')) return
+    onCancel()
+  })
 
   // dispara sozinho quando o app é aberto por um compartilhamento
   useEffect(() => {

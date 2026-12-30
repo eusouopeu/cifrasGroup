@@ -41,9 +41,14 @@ visível. Ligada, a rolagem por velocidade fica parada.
 
 O último botão do cabeçalho da música (`playMode` em `SongView`) deixa na tela só
 a cifra e a `StripBar` da rolagem, reduzida a pausar, velocidade e sair. O
-gravador flutuante continua, porque fechá-lo descartaria a gravação. Ao sair com
+gravador flutuante continua, porque fechá-lo encerraria a gravação. Ao sair com
 a rolagem andando, o controle completo permanece aberto. A tela fica acesa
 enquanto houver música aberta (`useWakeLock(true)`).
+
+## Restaurar a cifra
+
+O botão "Restaurar" aparece no fim da barra de ferramentas só quando algo mudou a
+cifra (`cifraChanged`, em `store/songActions.ts`) e o aviso oferece "Desfazer".
 
 ## O que conta como prática
 
@@ -75,6 +80,11 @@ contra a corda tocada no chip, mesmo muito longe do tom; dobra erro de oitava)
 e cromático (nota mais próxima). Nos modos com corda-alvo aparece "aperte" ou
 "afrouxe". Conta em `audio/tunerTarget.ts`; o modo fica em
 `localStorage` (`cifrasgroup:tunerMode`).
+
+### Cordas já afinadas
+
+Nos modos com corda-alvo, a corda com leitura estável ganha um ✓ (`tunedVerdict`).
+As marcas recomeçam ao ligar o microfone ou trocar de afinação.
 
 ## Cards dos exercícios
 

@@ -4,10 +4,12 @@ import { ExercisePlay } from './ExercisePlay'
 import { EXERCISE_GAMES } from './games'
 import { loadGameProgress, MAX_LEVEL, type GameProgress } from './progress'
 import type { ExerciseDef } from './types'
+import { useBackLayer } from '../native/backLayers'
 import { Ajuda } from '../components/Ajuda'
 
 export function ExercisesTab() {
   const [activeId, setActiveId] = useState<string | null>(null)
+  useBackLayer(activeId !== null, () => setActiveId(null))
   const active = EXERCISE_GAMES.find((g) => g.id === activeId) ?? null
 
   if (active) return <ExercisePlay def={active} onBack={() => setActiveId(null)} />

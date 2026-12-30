@@ -11,6 +11,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { InformationCircleIcon } from '@heroicons/react/24/outline'
+import { useBackLayer } from '../native/backLayers'
 
 const MARGIN = 12
 const WIDTH = 280
@@ -21,6 +22,7 @@ export function Ajuda({ children, label = 'Como funciona', className = '' }: {
   className?: string
 }) {
   const [open, setOpen] = useState(false)
+  useBackLayer(open, () => setOpen(false))
   const button = useRef<HTMLButtonElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; above: boolean } | null>(null)

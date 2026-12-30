@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { ErrorScreen } from './components/ErrorScreen'
 import { ToastProvider } from './components/Toast'
 import { ThemeProvider } from './components/ThemeControls'
 import { DisplayDefaultsProvider } from './components/DisplayControls'
@@ -12,13 +13,15 @@ applyTheme(getTheme())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider>
-      <DisplayDefaultsProvider>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
-      </DisplayDefaultsProvider>
-    </ThemeProvider>
+    <ErrorScreen>
+      <ThemeProvider>
+        <DisplayDefaultsProvider>
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </DisplayDefaultsProvider>
+      </ThemeProvider>
+    </ErrorScreen>
   </StrictMode>,
 )
 

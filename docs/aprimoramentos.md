@@ -26,6 +26,7 @@ Formato: "descrição – implementado em DD/MM/AAAA".
 - CI com tipos e testes no GitHub – implementado em 31/10/2026
 - Modos do afinador (automático, corda a corda, cromático), medley a partir de lista, ordem "mais antigas/recentes/A–Z" nas listas e rolagem inteligente por escuta dos acordes – implementado em 07/11/2026
 - Modo tocar, tela sempre acesa com a música aberta e prática contada sem metrônomo – implementado em 30/12/2026
+- Voltar do Android por camadas, ✓ nas cordas afinadas, "Restaurar" na tela da música e tela de recuperação de erro – implementado em 30/12/2026
 
 ## Recomendações refutadas
 
