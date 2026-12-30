@@ -2,7 +2,7 @@
 
 Quando ler: ao retomar o projeto ou propor próximos passos.
 Fonte de verdade para: dúvidas, ideias e decisões em aberto.
-Atualizado em: 07/11/2026.
+Atualizado em: 30/12/2026.
 
 Item resolvido sai daqui: decisão vai para [decisoes.md](decisoes.md), ideia
 adotada vira tarefa ou entra no código.
@@ -10,6 +10,9 @@ adotada vira tarefa ou entra no código.
 ## Decisões a tomar
 
 ## Dúvidas
+
+- Conferir no aparelho (2026.12.30-1): tela acesa com a música parada, área de
+  gestos no modo tocar e sessão gravada ao fechar o app pela lista de recentes.
 
 
 ## Ideias

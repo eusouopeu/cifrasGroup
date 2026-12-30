@@ -44,9 +44,9 @@ export interface SongSettings {
 }
 
 export interface PracticeStats {
-  /** quantas vezes o metrônomo foi ligado (uma "sessão" de prática) nesta música */
+  /** sessões de prática nesta música (até 30/12/2026, só com o metrônomo ligado) */
   count: number
-  /** soma do tempo com o metrônomo ligado, em ms */
+  /** soma do tempo das sessões, em ms */
   totalMs: number
   lastPlayedAt: number | null
 }

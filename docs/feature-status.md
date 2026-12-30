@@ -2,7 +2,7 @@
 
 Quando ler: antes de criar, remover ou recriar funcionalidade.
 Fonte de verdade para: o que foi removido e não deve voltar; contratos visíveis.
-Atualizado em: 07/11/2026.
+Atualizado em: 30/12/2026.
 
 ## Não reimplementar
 
@@ -24,6 +24,7 @@ Funcionalidade removida ou substituída, com data e o que cobre o uso agora.
 
 Comportamentos visíveis que parecem estranhos mas são intencionais.
 
+- No modo tocar somem cabeçalho, ferramentas, seções, aviso de capotraste, navegação da lista e rodapé; sai pelo botão à direita da rolagem.
 - A barra da batida só aparece com o metrônomo tocando.
 - Com ordem diferente de "Repertório", a lista não mostra a alça de reordenar.
 - Rolagem inteligente ligada pausa a rolagem por velocidade.

@@ -76,7 +76,8 @@ para afinar de ouvido quando o ambiente está barulhento demais para o microfone
   com controle de velocidade no rodapé — ou atrelada ao metrônomo, descendo uma
   linha da cifra por compasso no andamento escolhido
 - Edição do texto da cifra dentro do app, e troca manual de qualquer acorde
-- Tela mantida acesa enquanto se toca (rolagem, metrônomo ou modo apresentação)
+- Modo tocar: um toque deixa na tela só a cifra e a rolagem
+- Tela mantida acesa com a música aberta, e prática contada com ou sem metrônomo
 - Gravação de prática por música, com marcador para não descartar as boas
 - Busca, filtros e ordenação da biblioteca lembrados entre visitas
 - Backup e restauração em JSON, **com as gravações junto**, salvo na pasta do

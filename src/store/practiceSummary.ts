@@ -8,7 +8,7 @@ import type { Song } from './db'
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 export interface PracticeSummary {
-  /** total de vezes que o metrônomo foi ligado, somando todas as músicas */
+  /** total de sessões de prática, somando todas as músicas */
   totalSessions: number
   totalMs: number
   /** músicas praticadas nos últimos 7 dias */

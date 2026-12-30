@@ -9,6 +9,7 @@ import { sectionAt, type CifraSection } from '../../cifra/sections'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { SongSettings } from '../../store/db'
+import { createPracticeClock, type PracticeClock } from '../../store/practiceClock'
 import { changesKeyManually, songSettingsPatch, type SongAction } from '../../store/songActions'
 
 export type SongDispatch = (action: SongAction) => void
@@ -205,26 +206,44 @@ export function useSectionLoop(
 
 
 /**
- * Uma "sessão de prática" é o tempo com o metrônomo ligado. Reportada ao
- * desligar (não a cada tick), pra não gravar a cada frame de execução.
+ * Sessão de prática: a música aberta na tela, com ou sem metrônomo (as regras de
+ * contagem estão em store/practiceClock.ts). Reportada ao sair da música, trocar
+ * para a próxima da lista ou mandar o app para segundo plano — não a cada tick.
  */
-export function usePracticeTracking(running: boolean, onSession: (ms: number) => void): void {
-  const startRef = useRef<number | null>(null)
+export function usePracticeTracking(songId: string, playing: boolean, onSession: (ms: number) => void): void {
+  const clockRef = useRef<PracticeClock | null>(null)
+  const playingRef = useRef(playing)
+  playingRef.current = playing
   const onSessionRef = useRef(onSession)
   onSessionRef.current = onSession
+
   useEffect(() => {
-    if (running) {
-      startRef.current = performance.now()
-      return
+    // guardado aqui: na limpeza, o ref já aponta para a música seguinte
+    const report = onSessionRef.current
+    const start = () => { clockRef.current = createPracticeClock(performance.now(), playingRef.current) }
+    const finish = () => {
+      const ms = clockRef.current?.finish(performance.now()) ?? 0
+      clockRef.current = null
+      if (ms > 0) report(ms)
     }
-    const start = startRef.current
-    startRef.current = null
-    if (start === null) return
-    const ms = performance.now() - start
-    // sessões muito curtas (testou o play e parou na hora) não contam como prática
-    if (ms >= 3000) onSessionRef.current(ms)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running])
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') finish()
+      else if (!clockRef.current) start()
+    }
+    const onActivity = () => clockRef.current?.activity(performance.now())
+    if (document.visibilityState === 'visible') start()
+    document.addEventListener('visibilitychange', onVisibility)
+    // captura: a rolagem da cifra (à mão ou automática) não borbulha até a janela
+    const events = ['pointerdown', 'keydown', 'scroll'] as const
+    for (const e of events) window.addEventListener(e, onActivity, { capture: true, passive: true })
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      for (const e of events) window.removeEventListener(e, onActivity, { capture: true })
+      finish()
+    }
+  }, [songId])
+
+  useEffect(() => { clockRef.current?.setPlaying(playing, performance.now()) }, [playing])
 }
 
 /** Atalhos de teclado: espaço toca/pausa, ←→ transpõem, ↑↓ ajustam a rolagem. */

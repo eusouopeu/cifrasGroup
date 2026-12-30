@@ -96,9 +96,15 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
 }
 
 /** Faixa fina acima da barra de transporte (rolagem, grade da batida). */
-export function StripBar({ children }: { children: React.ReactNode }) {
+export function StripBar({ last = false, children }: {
+  /** é a última barra da tela (modo tocar): reserva a área de gestos do sistema */
+  last?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <div className="sticky bottom-0 z-[6] flex items-center gap-2 py-1.5 px-[.6rem] bg-bg3 border-t border-line overflow-hidden">
+    <div className={`sticky bottom-0 z-[6] flex items-center gap-2 px-[.6rem] bg-bg3 border-t border-line overflow-hidden ${
+      last ? 'pt-1.5 pb-[calc(.375rem+env(safe-area-inset-bottom))]' : 'py-1.5'
+    }`}>
       {children}
     </div>
   )

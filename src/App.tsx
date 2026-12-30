@@ -124,6 +124,8 @@ export default function App() {
     if (!loadedOnce.current) { loadedOnce.current = true; return }
     pendingSave.current = db
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current)
+    // a sessão de prática fecha quando o app sai da tela: grava já, o sistema pode encerrá-lo
+    if (document.visibilityState === 'hidden') { flushSave.current(); return }
     saveTimer.current = window.setTimeout(flushSave.current, 500)
   }, [db])
 
@@ -196,8 +198,7 @@ export default function App() {
     })
   }
 
-  // registrada quando o metrônomo é desligado — cada vez que tocou "com o metrônomo"
-  // conta como uma sessão de prática desta música
+  // cada sessão com a música aberta (store/practiceClock.ts) conta como prática dela
   const logPractice = (id: string, ms: number) => {
     setDb((prev) => {
       if (!prev) return prev

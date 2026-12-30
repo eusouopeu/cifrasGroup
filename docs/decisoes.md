@@ -2,13 +2,16 @@
 
 Quando ler: antes de mudar comportamento já decidido.
 Fonte de verdade para: o que já foi decidido no projeto (uma linha por decisão).
-Atualizado em: 07/11/2026.
+Atualizado em: 30/12/2026.
 
 Decisão nova entra no topo, com data e onde está detalhada. Decisão ainda em
 aberto fica em [pendencias.md](pendencias.md).
 
 | Data | Decisão | Detalhe em |
 |---|---|---|
+| 30/12/2026 | Prática conta a música aberta, com ou sem metrônomo; para após 10 min sem toque nem rolagem e ignora sessões com menos de 1 min | `docs/musica-e-pratica.md` |
+| 30/12/2026 | A tela fica acesa sempre que há música aberta | `docs/musica-e-pratica.md` |
+| 30/12/2026 | Modo tocar: um toque deixa só a cifra e a rolagem; o gravador em uso permanece | `docs/musica-e-pratica.md` |
 | 07/11/2026 | Rolagem inteligente compara só a tríade (fundamental + maior/menor), pede 2 leituras iguais e só avança até 8 acordes | `docs/musica-e-pratica.md` |
 | 07/11/2026 | Ordens "mais antigas/recentes/A–Z" das listas só mudam a exibição; a ordem do repertório (`songIds`) fica intacta | `docs/interface.md` |
 | 07/11/2026 | Medley nasce como música nova, com acordes no tom tocado e capo devolvido ao som real | `docs/interface.md` |

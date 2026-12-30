@@ -25,6 +25,7 @@ Formato: "descrição – implementado em DD/MM/AAAA".
 - Reordenar listas, seções da cifra em chips, meta semanal, Intervalos, Campo harmônico, Ditado rítmico e comparar gravações A|B – implementado em 01/10/2026
 - CI com tipos e testes no GitHub – implementado em 31/10/2026
 - Modos do afinador (automático, corda a corda, cromático), medley a partir de lista, ordem "mais antigas/recentes/A–Z" nas listas e rolagem inteligente por escuta dos acordes – implementado em 07/11/2026
+- Modo tocar, tela sempre acesa com a música aberta e prática contada sem metrônomo – implementado em 30/12/2026
 
 ## Recomendações refutadas
 

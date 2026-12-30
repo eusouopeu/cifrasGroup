@@ -2,7 +2,7 @@
 
 Quando ler: ao mexer em ritmo/metrônomo, rolagem, afinador, voz, exercícios de ouvido, seções da cifra, gravações ou metas de prática.
 Fonte de verdade para: comportamento do áudio, dos exercícios e das contas de prática.
-Atualizado em: 14/10/2026 (movido do `CLAUDE.md`).
+Atualizado em: 30/12/2026 (movido do `CLAUDE.md`).
 
 ## Painel Ritmo compacto
 
@@ -36,6 +36,22 @@ volta à forma do braço (capo + afinação uniforme, ex.: meio tom abaixo; Drop
 não desloca) e procura até 8 acordes à frente. Duas leituras iguais seguidas
 antes de mexer na tela; se a pessoa rolou à mão para longe, recomeça da linha
 visível. Ligada, a rolagem por velocidade fica parada.
+
+## Modo tocar e tela acesa
+
+O último botão do cabeçalho da música (`playMode` em `SongView`) deixa na tela só
+a cifra e a `StripBar` da rolagem, reduzida a pausar, velocidade e sair. O
+gravador flutuante continua, porque fechá-lo descartaria a gravação. Ao sair com
+a rolagem andando, o controle completo permanece aberto. A tela fica acesa
+enquanto houver música aberta (`useWakeLock(true)`).
+
+## O que conta como prática
+
+`store/practiceClock.ts` mede a sessão e `usePracticeTracking` a reporta ao sair
+da música, trocar para a próxima da lista ou mandar o app para segundo plano.
+Conta o tempo com a música aberta; sem toque nem rolagem por 10 minutos, para.
+Metrônomo e rolagem inteligente ligados contam sempre. Menos de 1 minuto não vira
+sessão. Os totais anteriores a 30/12/2026 são só do metrônomo.
 
 ## Resumo de prática aparece em duas telas
 

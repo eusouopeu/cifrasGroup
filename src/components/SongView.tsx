@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownIcon, ArrowLeftIcon, ArrowPathIcon, ArrowUturnLeftIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, MicrophoneIcon, MinusIcon, MusicalNoteIcon, PauseIcon, PencilIcon, PencilSquareIcon, PlayIcon, PlusIcon, SparklesIcon, Squares2X2Icon, StopIcon, VideoCameraIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArrowDownIcon, ArrowLeftIcon, ArrowPathIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUturnLeftIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, MicrophoneIcon, MinusIcon, MusicalNoteIcon, PauseIcon, PencilIcon, PencilSquareIcon, PlayIcon, PlusIcon, SparklesIcon, Squares2X2Icon, StopIcon, VideoCameraIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { chordSequence, guessKeyFromSymbols, guessKeyModeFromSymbols } from '../cifra/parse'
 import { buildView, viewToText } from '../cifra/view'
 import { rhythmById } from '../data/rhythms'
@@ -75,7 +75,7 @@ export function SongView({
   onRawChange: (raw: string) => void
   /** desfaz a última edição do texto da cifra — só existe enquanto song.previousRaw estiver preenchido */
   onUndoRawChange: () => void
-  /** chamado quando o metrônomo é desligado, com a duração da sessão em ms */
+  /** chamado ao fim de uma sessão de prática (store/practiceClock.ts), com a duração em ms */
   onPracticeSession: (ms: number) => void
   /** afinações criadas pelo usuário — theory/tunings.ts só tem os presets fixos */
   customTunings: Tuning[]
@@ -91,6 +91,8 @@ export function SongView({
   // faixa de acordes deslizante: null = fechada; focus = símbolo em destaque
   const [chordStrip, setChordStrip] = useState<{ focus: string | null } | null>(null)
   const [scrollBarOpen, setScrollBarOpen] = useState(false)
+  // modo tocar: só a cifra e o controle de rolagem na tela
+  const [playMode, setPlayMode] = useState(false)
   // rolagem inteligente: segue o acorde ouvido no microfone (só liga por botão)
   const [followOn, setFollowOn] = useState(false)
   const [level2JustOff, setLevel2JustOff] = useState(false)
@@ -146,9 +148,9 @@ export function SongView({
   const syncOn = s.scrollSyncBpm && syncedPxPerSecond > 0
   useAutoScroll(scrollRef, s.scrollSpeed <= 0 || followOn ? 0 : syncOn ? syncedPxPerSecond : manualScrollPxPerSecond(s.scrollSpeed))
   useSongShortcuts(play, dispatch)
-  usePracticeTracking(metronome.running, onPracticeSession)
-  // tocando, ninguém encosta no celular por minutos — sem isso a tela apaga
-  useWakeLock(s.scrollSpeed > 0 || metronome.running || followOn)
+  usePracticeTracking(song.id, metronome.running || followOn, onPracticeSession)
+  // com a cifra aberta ninguém encosta no celular por minutos — sem isso a tela apaga
+  useWakeLock(true)
 
   // o botão do rodapé abre/fecha o controle de rolagem; pausar sem fechar é o
   // play/pause de dentro do próprio controle
@@ -163,6 +165,20 @@ export function SongView({
     const last = Number(localStorage.getItem(LAST_SCROLL_SPEED_KEY))
     dispatch({ type: 'setScrollSpeed', value: last > 0 ? last : 6 })
     setScrollBarOpen(true)
+  }
+
+  const enterPlayMode = () => {
+    // o gravador flutuante fica: fechá-lo descartaria a gravação em andamento
+    setPanel((p) => (p === 'gravar' ? p : null))
+    setChordStrip(null)
+    setInspect(null)
+    setEditingTitle(false)
+    setPlayMode(true)
+  }
+  const exitPlayMode = () => {
+    setPlayMode(false)
+    // rolando, o controle continua à vista fora do modo tocar; parado, some
+    setScrollBarOpen(s.scrollSpeed > 0 || followOn)
   }
 
   const startEditingRaw = () => {
@@ -224,8 +240,8 @@ export function SongView({
   const onChordInText = (displayed: string) => setChordStrip({ focus: displayed })
 
   return (
-    <div className="flex flex-col h-full">
-      <header className="songhead">
+    <div className={`flex flex-col h-full${playMode ? ' pt-[env(safe-area-inset-top)]' : ''}`}>
+      {!playMode && <header className="songhead">
         <button className="icon" onClick={onBack} aria-label="Voltar"><ArrowLeftIcon /></button>
         {editingTitle ? (
           <EditTitle
@@ -266,9 +282,14 @@ export function SongView({
         >
           <Squares2X2Icon />
         </button>
-      </header>
+        {!editingRaw && (
+          <button className="icon" onClick={enterPlayMode} aria-label="Modo tocar" title="Modo tocar: só a cifra e a rolagem">
+            <ArrowsPointingOutIcon />
+          </button>
+        )}
+      </header>}
 
-      <nav className="toolbar">
+      {!playMode && <nav className="toolbar">
         <ToolButton active={panel === 'tom'} onClick={() => togglePanel('tom')} label="Tom" value={
           view.effectiveTranspose === 0
             ? (detectedKey ? nameOf(detectedKey.pc, preferFlatsForKey(detectedKey.pc)) + (detectedKey.minor ? 'm' : '') : 'Original')
@@ -279,7 +300,7 @@ export function SongView({
           PALETTES.find((p) => p.id === (s.paletteId === 'original' ? guessedPaletteId : s.paletteId))?.name ?? 'Original'
         } />
         <ToolButton active={panel === 'ritmo'} onClick={() => togglePanel('ritmo')} label="Ritmo" value={rhythm?.name ?? 'Nenhum'} />
-      </nav>
+      </nav>}
 
       {chordStrip && (
         <ChordStrip
@@ -342,13 +363,13 @@ export function SongView({
         </div>
       )}
 
-      {s.capo > 0 && (
+      {s.capo > 0 && !playMode && (
         <div className="bg-[color-mix(in_srgb,var(--accent)_16%,var(--bg2))] border-b border-line py-1 px-[.7rem] text-[.75rem]">
           Capotraste na {s.capo}ª casa
         </div>
       )}
 
-      {siblings && onNavigate && (
+      {siblings && onNavigate && !playMode && (
         <div className="flex items-center justify-center gap-2 bg-bg2 border-b border-line py-[.15rem] px-[.4rem] [&_.icon:disabled]:opacity-30">
           <button
             className="icon"
@@ -370,7 +391,7 @@ export function SongView({
         </div>
       )}
 
-      {sections.length >= 2 && !editingRaw && (
+      {sections.length >= 2 && !editingRaw && !playMode && (
         <SectionChips
           sections={sections}
           loopStart={loop.active ? loop.startLine : null}
@@ -458,16 +479,16 @@ export function SongView({
         )}
       </div>
 
-      {scrollBarOpen && !editingRaw && (
-        <StripBar>
+      {(scrollBarOpen || playMode) && !editingRaw && (
+        <StripBar last={playMode}>
           <TransportButton
-            size="sm"
+            size={playMode ? 'md' : 'sm'}
             onClick={() => dispatch({ type: 'setScrollSpeed', value: s.scrollSpeed > 0 ? 0 : Number(localStorage.getItem(LAST_SCROLL_SPEED_KEY)) || 6 })}
             label={s.scrollSpeed > 0 ? 'Pausar rolagem automática' : 'Retomar rolagem automática'}
           >
             {s.scrollSpeed > 0 ? <PauseIcon /> : <PlayIcon />}
           </TransportButton>
-          <TransportButton
+          {!playMode && <><TransportButton
             size="sm"
             active={loop.active}
             onClick={loop.toggle}
@@ -496,7 +517,7 @@ export function SongView({
             title={followOn ? 'Escutando — toque para parar' : 'Rolagem inteligente: segue os acordes que você toca'}
           >
             <SparklesIcon />
-          </TransportButton>
+          </TransportButton></>}
           {followOn ? (
             <span className="flex-1 min-w-0 text-[.72rem] text-dim overflow-hidden text-ellipsis whitespace-nowrap" aria-live="polite">
               {follow.status === 'denied' ? 'sem acesso ao microfone'
@@ -531,17 +552,23 @@ export function SongView({
               <span className="text-[.95rem] leading-none opacity-75" aria-hidden="true">🐇</span>
             </>
           )}
-          <TransportButton
-            size="sm"
-            onClick={() => { dispatch({ type: 'setScrollSpeed', value: 0 }); setFollowOn(false); setScrollBarOpen(false) }}
-            label="Fechar controle de rolagem"
-          >
-            <XMarkIcon />
-          </TransportButton>
+          {playMode ? (
+            <TransportButton onClick={exitPlayMode} label="Sair do modo tocar">
+              <ArrowsPointingInIcon />
+            </TransportButton>
+          ) : (
+            <TransportButton
+              size="sm"
+              onClick={() => { dispatch({ type: 'setScrollSpeed', value: 0 }); setFollowOn(false); setScrollBarOpen(false) }}
+              label="Fechar controle de rolagem"
+            >
+              <XMarkIcon />
+            </TransportButton>
+          )}
         </StripBar>
       )}
 
-      {rhythm && metronome.running && !editingRaw && (
+      {rhythm && metronome.running && !editingRaw && !playMode && (
         <StripBar>
           <button
             className={`icon${s.playPattern ? ' active' : ''}`}
@@ -565,7 +592,7 @@ export function SongView({
           <button className="btn wide ghost !flex-1 !text-center !mb-0" onClick={() => setEditingRaw(false)}>cancelar</button>
           <button className="btn wide primary !flex-1 !text-center !mb-0" onClick={saveEditingRaw}>salvar</button>
         </BottomBar>
-      ) : (
+      ) : !playMode && (
         <BottomBar>
           <TransportButton
             size="lg"

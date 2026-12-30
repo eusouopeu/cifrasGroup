@@ -101,7 +101,7 @@ export function SettingsTab({ songs, weeklyGoalMin, onSetGoal, customTunings, on
           </div>
           {summary.totalSessions > 0 && (
             <p className="hint small !m-0">
-              <strong>{summary.totalSessions}</strong> sess{summary.totalSessions === 1 ? 'ão' : 'ões'} com o metrônomo ligado,
+              <strong>{summary.totalSessions}</strong> sess{summary.totalSessions === 1 ? 'ão' : 'ões'} de prática,
               {' '}totalizando <strong>{formatPracticeTotal(summary.totalMs)}</strong>.
               {' '}<strong>{summary.weekCount}</strong> música{summary.weekCount === 1 ? '' : 's'} praticada{summary.weekCount === 1 ? '' : 's'} nos últimos 7 dias.
             </p>
