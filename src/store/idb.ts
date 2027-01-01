@@ -20,36 +20,59 @@ function openDatabase(): Promise<IDBDatabase> {
 
 let dbPromise: Promise<IDBDatabase> | null = null
 function getDB(): Promise<IDBDatabase> {
-  if (!dbPromise) dbPromise = openDatabase()
+  if (!dbPromise) {
+    const opening = openDatabase()
+    dbPromise = opening
+    const forget = () => { if (dbPromise === opening) dbPromise = null }
+    opening.then(
+      (db) => {
+        // o sistema pode fechar a conexão (memória, app muito tempo em segundo plano)
+        db.onclose = forget
+        db.onversionchange = () => { db.close(); forget() }
+      },
+      // abertura que falhou não fica guardada: a próxima chamada tenta de novo
+      forget,
+    )
+  }
   return dbPromise
 }
 
-export async function idbGet<T>(key: string): Promise<T | undefined> {
+/** Abre a transação; se a conexão guardada já estava fechada, reabre uma vez. */
+async function openTx(mode: IDBTransactionMode): Promise<IDBTransaction> {
   const db = await getDB()
+  try {
+    return db.transaction(STORE, mode)
+  } catch {
+    dbPromise = null
+    return (await getDB()).transaction(STORE, mode)
+  }
+}
+
+async function write(run: (store: IDBObjectStore) => void): Promise<void> {
+  const tx = await openTx('readwrite')
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readonly')
+    run(tx.objectStore(STORE))
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    // falta de espaço aborta a transação sem passar por onerror
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
+export async function idbGet<T>(key: string): Promise<T | undefined> {
+  const tx = await openTx('readonly')
+  return new Promise((resolve, reject) => {
     const req = tx.objectStore(STORE).get(key)
     req.onsuccess = () => resolve(req.result as T | undefined)
     req.onerror = () => reject(req.error)
+    tx.onabort = () => reject(tx.error)
   })
 }
 
-export async function idbSet(key: string, value: unknown): Promise<void> {
-  const db = await getDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite')
-    tx.objectStore(STORE).put(value, key)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-  })
+export function idbSet(key: string, value: unknown): Promise<void> {
+  return write((store) => { store.put(value, key) })
 }
 
-export async function idbDelete(key: string): Promise<void> {
-  const db = await getDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite')
-    tx.objectStore(STORE).delete(key)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-  })
+export function idbDelete(key: string): Promise<void> {
+  return write((store) => { store.delete(key) })
 }

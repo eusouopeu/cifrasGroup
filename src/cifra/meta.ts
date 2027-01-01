@@ -9,7 +9,11 @@ import { chordDifficulty } from '../theory/voicings'
 
 export type Difficulty = 'fácil' | 'médio' | 'difícil'
 
+/** Suba quando o leitor de acordes ou o cálculo de dificuldade mudar: músicas já salvas são recalculadas ao abrir o app. */
+export const META_VERSION = 2
+
 export interface SongMeta {
+  v?: number
   chordCount: number
   difficulty: Difficulty
   /** os acordes mais frequentes, para a prévia do card da biblioteca */
@@ -27,6 +31,7 @@ function difficultyOf(symbols: string[]): Difficulty {
 export function computeSongMeta(raw: string): SongMeta {
   const symbols = uniqueChords(parseCifra(raw)).map((c) => c.symbol)
   return {
+    v: META_VERSION,
     chordCount: symbols.length,
     difficulty: difficultyOf(symbols),
     topChords: symbols.slice(0, 5),

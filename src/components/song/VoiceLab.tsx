@@ -18,6 +18,7 @@ export function VoiceLabTab() {
   const streamRef = useRef<MediaStream | null>(null)
   const audioCtxRef = useRef<AudioContext | null>(null)
   const timerRef = useRef<number | null>(null)
+  const mountedRef = useRef(true)
 
   const stopListening = () => {
     if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null }
@@ -30,10 +31,14 @@ export function VoiceLabTab() {
   }
 
   // encerra o microfone se o usuário sair da aba com a escuta ligada
-  useEffect(() => () => {
-    if (timerRef.current) window.clearInterval(timerRef.current)
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    void audioCtxRef.current?.close()
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (timerRef.current) window.clearInterval(timerRef.current)
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      void audioCtxRef.current?.close()
+    }
   }, [])
 
   const startListening = async () => {
@@ -44,6 +49,8 @@ export function VoiceLabTab() {
         getEssentia(),
         navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }),
       ])
+      // saiu da aba enquanto o microfone ligava: não deixa ele aberto sem nada na tela
+      if (!mountedRef.current) { stream.getTracks().forEach((t) => t.stop()); return }
       streamRef.current = stream
       const ctx = new AudioContext()
       audioCtxRef.current = ctx

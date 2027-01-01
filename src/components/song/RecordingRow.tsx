@@ -70,7 +70,7 @@ export function RecordingRow({ recording, songTitle, expanded, onToggleExpand, o
     const filename = recordingFilename(songTitle, label.replace(/[/\\]/g, '-'), recording.createdAt, recording.blob.type, recording.kind)
     void saveAppFile(recording.kind === 'video' ? 'videos' : 'audios', filename, recording.blob).then((res) => {
       showToast(res.savedToDevice ? 'Gravação salva em Documentos/CifrasGroup.' : 'Gravação baixada.')
-    })
+    }).catch(() => showToast('Não consegui salvar a gravação.'))
   }
 
   const rowBase = 'bg-bg3 border rounded-[9px] p-[.5rem_.6rem] text-left w-full'

@@ -6,8 +6,7 @@
  * que dá a cor do estilo.
  */
 
-import { buildSymbol, parseChord, type Chord } from './chord'
-import { preferFlatsForKey } from './notes'
+import { buildSymbol, chordPrefersFlats, parseChord, type Chord } from './chord'
 
 export type Role = 'maj' | 'min' | 'dom' | 'sus' | 'dim' | 'halfdim' | 'aug' | 'power'
 
@@ -121,6 +120,6 @@ export function applyPalette(symbol: string, palette: Palette): string {
   if (!c) return symbol
   const suffix = palette.map[roleOf(c)]
   if (suffix === undefined) return symbol
-  const flats = preferFlatsForKey(c.rootPc)
+  const flats = chordPrefersFlats(symbol)
   return buildSymbol(c.rootPc, suffix, c.bassPc, flats)
 }

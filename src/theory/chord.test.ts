@@ -156,3 +156,21 @@ describe('chordQualityName', () => {
     expect(chordQualityName(parseChord('C')!)).toBe('maior')
   })
 })
+
+describe('tensões separadas por barra', () => {
+  it('grau depois da barra é tensão, não baixo', () => {
+    for (const [slash, same] of [
+      ['Am7/9', 'Am7(9)'], ['A7/13-', 'A7(b13)'], ['F7M/9', 'F7M(9)'], ['C7+/9', 'C7M(9)'],
+      ['C#m7/5-', 'C#m7(b5)'], ['F#m5-/7', 'F#m7(b5)'], ['C7/9+', 'C7(#9)'], ['E4/7/9', 'E7sus4(9)'],
+    ]) expect(parseChord(slash)?.intervals, slash).toEqual(parseChord(same)!.intervals)
+    expect(parseChord('C7M/9/E')!.bassPc).toBe(4)
+  })
+
+  it('transpor preserva as tensões e move só o baixo', () => {
+    expect(transposeSymbol('Am7/9', 2)).toBe('Bm7/9')
+    expect(transposeSymbol('C6/9', 2)).toBe('D6/9')
+    expect(transposeSymbol('D7(4/9)', 2)).toBe('E7(4/9)')
+    expect(transposeSymbol('C7M/9/E', 2)).toBe('D7M/9/F#')
+    expect(transposeSymbol('C/G', 2)).toBe('D/A')
+  })
+})

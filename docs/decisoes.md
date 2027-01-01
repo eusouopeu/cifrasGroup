@@ -2,13 +2,19 @@
 
 Quando ler: antes de mudar comportamento já decidido.
 Fonte de verdade para: o que já foi decidido no projeto (uma linha por decisão).
-Atualizado em: 30/12/2026.
+Atualizado em: 01/01/2027.
 
 Decisão nova entra no topo, com data e onde está detalhada. Decisão ainda em
 aberto fica em [pendencias.md](pendencias.md).
 
 | Data | Decisão | Detalhe em |
 |---|---|---|
+| 01/01/2027 | Troca manual de acorde é guardada no tom original e acompanha a mudança de tom | `docs/musica-e-pratica.md` |
+| 01/01/2027 | Ao transpor, sustenido ou bemol sai do tom da música inteira, não de cada acorde | `docs/musica-e-pratica.md` |
+| 01/01/2027 | Falha ao ler a biblioteca mostra a tela de erro; nunca abre vazia, para não gravar por cima | `docs/interface.md` |
+| 01/01/2027 | Trocar de música na lista recomeça a tela: rolagem no topo, sem painel, loop, metrônomo ou microfone da anterior | `docs/musica-e-pratica.md` |
+| 01/01/2027 | Capotraste pedido pela cifra aparece enquanto a música está no tom original | `docs/musica-e-pratica.md` |
+| 01/01/2027 | Nome da seção, separadores e "2x" na linha não a desqualificam como linha de acordes; grau depois de barra ("Am7/9") é tensão, não baixo | `docs/musica-e-pratica.md` |
 | 30/12/2026 | Voltar do Android fecha a última camada aberta, depois volta ao Início e só então sai | `docs/interface.md` |
 | 30/12/2026 | "Restaurar" desfaz tom, capotraste, simplificação, emoção e trocas de acorde; não mexe em andamento, batida, rolagem, afinação e digitações | `docs/musica-e-pratica.md` |
 | 30/12/2026 | Corda ganha ✓ no afinador após 0,7 s a até 5 cents do alvo e o perde após 0,7 s a mais de 15 | `docs/musica-e-pratica.md` |

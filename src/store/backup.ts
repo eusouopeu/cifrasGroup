@@ -83,8 +83,17 @@ export async function buildBackup(db: DB): Promise<string> {
   return JSON.stringify(file)
 }
 
-/** Lê um arquivo de backup (v2 ou o formato antigo, que era só o banco). */
+/** Lê um arquivo de backup (v2 ou o formato antigo, que era só o banco); null se estiver ilegível ou incompleto. */
 export function parseBackup(json: string): Backup | null {
+  try {
+    return readBackup(json)
+  } catch {
+    // gravação cortada no meio do arquivo (base64 inválido), por exemplo
+    return null
+  }
+}
+
+function readBackup(json: string): Backup | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(json)

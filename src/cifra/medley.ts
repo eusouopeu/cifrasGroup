@@ -8,8 +8,8 @@
  * cada música pode ter um capo diferente.
  */
 import type { Song } from '../store/db'
-import { transposeSymbol } from '../theory/chord'
-import { renderChordLine, type CifraLine } from './parse'
+import { keyTransposer } from './keySpelling'
+import { chordSequence, renderChordLine, type CifraLine } from './parse'
 import { listSections } from './sections'
 import { buildView } from './view'
 
@@ -29,11 +29,10 @@ export function buildMedleyRaw(parts: MedleyPart[]): string {
   const blocks: string[] = []
   for (const { song, sections } of parts) {
     const view = buildView(song.raw, song.settings)
-    const capo = song.settings.capo
-    const mapSymbol = (s: string) => {
-      const shown = view.map.get(s) ?? s
-      return capo > 0 ? transposeSymbol(shown, capo) : shown
-    }
+    const capo = view.capo
+    const shown = (s: string) => view.map.get(s) ?? s
+    const move = keyTransposer(chordSequence(view.parsed).map(shown))
+    const mapSymbol = (s: string) => move(shown(s), capo)
     const lines = view.parsed.lines
     const all = listSections(view.parsed)
     const chosen = sections === 'all' || all.length === 0 ? null : all.filter((sec) => sections.includes(sec.start))

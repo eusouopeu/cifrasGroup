@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
-import { parseChord } from '../theory/chord'
+import { chordPrefersFlats, parseChord } from '../theory/chord'
 import { nameOf } from '../theory/notes'
 import { tuningById, type Tuning } from '../theory/tunings'
 import { allVoicings, voicingDegrees, type Voicing } from '../theory/voicings'
@@ -140,6 +140,7 @@ const BLACK: Record<number, number> = { 1: 0, 3: 1, 6: 3, 8: 4, 10: 5 }
 export function PianoDiagram({ symbol, size = 1 }: { symbol: string; size?: number }) {
   const chord = parseChord(symbol)
   const pcs = new Set(chord?.pcs ?? [])
+  const flats = chordPrefersFlats(symbol)
   const octaves = 2
   const kw = 13 * size
   const kh = 54 * size
@@ -157,7 +158,7 @@ export function PianoDiagram({ symbol, size = 1 }: { symbol: string; size?: numb
               <rect x={x} y={0} width={kw - 1} height={kh} rx={2} strokeWidth={1} className={on ? 'fill-accent stroke-line' : 'fill-bg2 stroke-line'} />
               {on && (
                 <text x={x + (kw - 1) / 2} y={kh - 6 * size} className="fill-[#14161a] font-semibold" fontSize={7 * size} textAnchor="middle">
-                  {nameOf(pc)}
+                  {nameOf(pc, flats)}
                 </text>
               )}
             </g>
@@ -174,7 +175,7 @@ export function PianoDiagram({ symbol, size = 1 }: { symbol: string; size?: numb
               <rect x={x} y={0} width={kw * 0.6} height={kh * 0.62} rx={2} className={on ? 'fill-accent2' : 'fill-fg'} />
               {on && (
                 <text x={x + (kw * 0.6) / 2} y={kh * 0.62 - 5 * size} className="fill-[#14161a] font-semibold" fontSize={6 * size} textAnchor="middle">
-                  {nameOf(pc)}
+                  {nameOf(pc, flats)}
                 </text>
               )}
             </g>

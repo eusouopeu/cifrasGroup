@@ -7,7 +7,8 @@
  * lá automaticamente e a chave antiga é removida.
  */
 import { idbGet, idbSet } from './idb'
-import { computeSongMeta, type SongMeta } from '../cifra/meta'
+import { computeSongMeta, META_VERSION, type SongMeta } from '../cifra/meta'
+import { buildView } from '../cifra/view'
 
 export interface SongSettings {
   /** semitons de transposição aplicados sobre a cifra original */
@@ -25,8 +26,10 @@ export interface SongSettings {
   playPattern: boolean
   /** clique do metrônomo audível */
   playClick: boolean
-  /** trocas manuais feitas pelo usuário: símbolo original -> símbolo escolhido */
+  /** trocas manuais feitas pelo usuário: símbolo original -> símbolo escolhido, no tom original da cifra */
   overrides: Record<string, string>
+  /** false/ausente em bancos antigos, que guardavam a troca no tom exibido — ver normalize() */
+  overridesInOriginalKey: boolean
   scrollSpeed: number
   /** rolagem automática atrelada ao andamento: uma linha da cifra por compasso do metrônomo */
   scrollSyncBpm: boolean
@@ -111,6 +114,7 @@ export const DEFAULT_SETTINGS: SongSettings = {
   playPattern: true,
   playClick: true,
   overrides: {},
+  overridesInOriginalKey: true,
   scrollSpeed: 0,
   scrollSyncBpm: false,
   tuning: 'standard',
@@ -132,11 +136,20 @@ function normalize(db: DB): DB {
   if (typeof db.practiceDays !== 'object' || db.practiceDays === null) db.practiceDays = {}
   if (typeof db.weeklyGoalMin !== 'number' || !Number.isFinite(db.weeklyGoalMin)) db.weeklyGoalMin = 0
   for (const s of Object.values(db.songs)) {
+    const overridesMigrated = s.settings?.overridesInOriginalKey === true
     s.settings = { ...DEFAULT_SETTINGS, ...s.settings }
     s.notes ??= ''
     s.tags ??= []
-    // backfill para bancos salvos antes do campo `meta` existir
-    s.meta ??= computeSongMeta(s.raw)
+    if (!overridesMigrated) {
+      // traz as trocas antigas para o tom original, mantendo na tela o mesmo acorde
+      if (Object.keys(s.settings.overrides).length > 0) {
+        const { move, effectiveTranspose } = buildView(s.raw, s.settings)
+        s.settings.overrides = Object.fromEntries(Object.entries(s.settings.overrides).map(([from, to]) => [from, move(to, -effectiveTranspose)]))
+      }
+      s.settings.overridesInOriginalKey = true
+    }
+    // bancos salvos antes do campo `meta` existir ou com a leitura de uma versão anterior
+    if (s.meta?.v !== META_VERSION) s.meta = computeSongMeta(s.raw)
     // backfill para bancos salvos antes das estatísticas de prática existirem
     s.practice ??= { ...DEFAULT_PRACTICE }
   }
@@ -153,25 +166,25 @@ function parseLegacy(raw: string): DB | null {
   }
 }
 
-/** Carrega o banco do IndexedDB, migrando do localStorage legado na primeira vez. */
+/**
+ * Carrega o banco do IndexedDB, migrando do localStorage legado na primeira vez.
+ * Falha de leitura é propagada: devolver um banco vazio fazia o app abrir "zerado"
+ * e a primeira mudança gravar esse vazio por cima da biblioteca de verdade.
+ */
 export async function loadDBAsync(): Promise<DB> {
-  try {
-    const fromIdb = await idbGet<DB>(KEY)
-    if (fromIdb && fromIdb.songs && fromIdb.lists) return normalize(fromIdb)
+  const fromIdb = await idbGet<DB>(KEY)
+  if (fromIdb && fromIdb.songs && fromIdb.lists) return normalize(fromIdb)
 
-    const legacyRaw = localStorage.getItem(KEY)
-    if (legacyRaw) {
-      const migrated = parseLegacy(legacyRaw)
-      if (migrated) {
-        await idbSet(KEY, migrated)
-        localStorage.removeItem(KEY)
-        return migrated
-      }
+  const legacyRaw = localStorage.getItem(KEY)
+  if (legacyRaw) {
+    const migrated = parseLegacy(legacyRaw)
+    if (migrated) {
+      await idbSet(KEY, migrated)
+      localStorage.removeItem(KEY)
+      return migrated
     }
-    return emptyDB()
-  } catch {
-    return emptyDB()
   }
+  return emptyDB()
 }
 
 /** Retorna true se salvou; false se o navegador recusou a gravação. */

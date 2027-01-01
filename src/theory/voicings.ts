@@ -120,8 +120,10 @@ export function findVoicings(chord: Chord, opts: SearchOpts = {}): Voicing[] {
   const targetBass = chord.bassPc ?? rootPc
   const essential = new Set<number>()
   essential.add(rootPc)
-  const third = chord.intervals.find((i) => i === 3 || i === 4 || i === 2 || i === 5)
-  if (third !== undefined) essential.add((rootPc + third) % 12)
+  // pela tríade, não pelo primeiro intervalo que aparece: com 9ª (2) ou #9 (3) na
+  // lista, a terça de verdade deixava de ser exigida e saía D7(9) sem F#
+  const third = { maj: 4, aug: 4, min: 3, dim: 3, sus2: 2, sus4: 5, power: undefined }[chord.triad]
+  if (third !== undefined && chord.intervals.includes(third)) essential.add((rootPc + third) % 12)
   if (chord.seventh) {
     const sv = chord.seventh === 'b7' ? 10 : chord.seventh === 'maj7' ? 11 : 9
     essential.add((rootPc + sv) % 12)

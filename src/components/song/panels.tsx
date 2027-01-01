@@ -9,12 +9,12 @@ import { guessKeyModeFromSymbols } from '../../cifra/parse'
 import type { CifraView } from '../../cifra/view'
 import { RHYTHMS, type Rhythm } from '../../data/rhythms'
 import { romanNumeral } from '../../theory/functional'
-import { nameOf, pcOf, preferFlatsForKey } from '../../theory/notes'
+import { keyName, nameOf, pcOf } from '../../theory/notes'
 import { captureMicPCM, detectKey } from '../../audio/analysis'
 import { PALETTES, applyPalette } from '../../theory/palettes'
 import { tuningById, type Tuning } from '../../theory/tunings'
 import type { Song, SongSettings } from '../../store/db'
-import { CAPO_MAX } from '../../store/songActions'
+import { CAPO_MAX } from '../../store/limits'
 import type { UseMetronome } from '../../audio/useMetronome'
 import { ChordCard } from '../ChordDiagram'
 import { useDisplayDefaults } from '../DisplayControls'
@@ -29,7 +29,7 @@ import { Ajuda } from '../Ajuda'
 function keyOptionName(chords: string[]): string {
   const guess = guessKeyModeFromSymbols(chords)
   if (!guess) return '—'
-  return nameOf(guess.pc, preferFlatsForKey(guess.pc)) + (guess.minor ? 'm' : '')
+  return keyName(guess.pc, guess.minor)
 }
 
 type KeyTab = 'tom' | 'analise'
@@ -75,12 +75,14 @@ function KeyDetectButton({ onDetected }: { onDetected: (pc: number | null) => vo
   )
 }
 
-export function KeyPanel({ s, view, dispatch, analysisKeyPc, guessedAnalysisKey, onAnalysisKey }: {
+export function KeyPanel({ s, view, dispatch, analysisKeyPc, guessedAnalysisKey, soundShift, onAnalysisKey }: {
   s: SongSettings
   view: CifraView
   dispatch: SongDispatch
   analysisKeyPc: number
   guessedAnalysisKey: number
+  /** semitons entre a forma escrita e o som (capo + afinação): o microfone ouve o som */
+  soundShift: number
   onAnalysisKey: (pc: number | null) => void
 }) {
   const [tab, setTab] = useState<KeyTab>('tom')
@@ -162,7 +164,7 @@ export function KeyPanel({ s, view, dispatch, analysisKeyPc, guessedAnalysisKey,
       {tab === 'analise' && (
         <div className="panel-section">
           <div className="flex items-center gap-1">
-            <KeyDetectButton onDetected={onAnalysisKey} />
+            <KeyDetectButton onDetected={(pc) => onAnalysisKey(pc === null ? null : (((pc - soundShift) % 12) + 12) % 12)} />
             <Ajuda label="Como mudar a tônica">Toque numa nota abaixo para mudar a tônica da análise, ou detecte o tom pelo microfone.</Ajuda>
           </div>
           <div className="rootrow">
@@ -439,7 +441,7 @@ export function ChordsPanel({ s, view, dispatch, customTunings, onSaveCustomTuni
               Toque em um acorde para ver todas as digitações e a construção nota a nota.{' '}
               <span className="inline-block align-middle mx-[.15rem] w-[9px] h-[9px] rounded-full bg-accent2" /> marca acordes trocados manualmente.
             </Ajuda>
-            {s.capo > 0 && <p className="hint small">Diagramas relativos ao capotraste na {s.capo}ª casa.</p>}
+            {view.capo > 0 && <p className="hint small">Diagramas relativos ao capotraste na {view.capo}ª casa.</p>}
             {overriddenSymbols.size > 0 && (
               <button className="btn ghost wide" onClick={onRestoreAllOverrides}>
                 restaurar todos os acordes trocados manualmente ({Object.keys(s.overrides).length})

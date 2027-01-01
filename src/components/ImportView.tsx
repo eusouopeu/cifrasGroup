@@ -39,9 +39,12 @@ export function ImportView({ onImport, onCancel, initialUrl }: {
     }
   }, [raw])
 
-  /** Chuta título/artista pelas duas primeiras linhas — usado ao colar, digitar ou carregar arquivo. */
+  /** Chuta título/artista pelas duas primeiras linhas de texto antes da cifra (sem "Tom:", "Capotraste", [Intro]…) — usado ao colar, digitar ou carregar arquivo. */
   const guessMeta = (text: string) => {
-    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+    const parsed = parseCifra(text).lines
+    const start = parsed.findIndex((l) => l.kind === 'section' || l.kind === 'chords' || l.kind === 'tab')
+    const head = start < 0 ? parsed : parsed.slice(0, start)
+    const lines = head.map((l) => l.text.trim()).filter(Boolean)
     if (lines.length >= 1) setTitle((cur) => cur || lines[0].slice(0, 80))
     if (lines.length >= 2) setArtist((cur) => cur || lines[1].slice(0, 60))
   }

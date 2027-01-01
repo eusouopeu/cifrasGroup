@@ -8,12 +8,12 @@
  * numa função só; a tela apenas despacha.
  */
 
+import { CAPO_MAX } from './limits'
 import { DEFAULT_SETTINGS, type SongSettings } from './db'
 
 export const BPM_MIN = 30
 export const BPM_MAX = 240
 export const SCROLL_MAX = 20
-export const CAPO_MAX = 12
 
 /** pixels por segundo de cada ponto da escala 1..SCROLL_MAX da rolagem manual */
 const SCROLL_PX_PER_STEP = 8
@@ -73,8 +73,9 @@ export type SongAction =
   | { type: 'scrollSpeedBy'; delta: number }
   | { type: 'toggleScrollSyncBpm' }
   | { type: 'setTuning'; id: string }
-  | { type: 'overrideChord'; original: string; symbol: string }
-  | { type: 'clearOverride'; original: string }
+  /** `symbol` no tom original da cifra (store/db.ts#overrides) */
+  | { type: 'overrideChords'; originals: string[]; symbol: string }
+  | { type: 'clearOverrides'; originals: string[] }
   | { type: 'clearAllOverrides' }
   | { type: 'restoreDefaults' }
   | { type: 'setPreferredVoicing'; symbol: string; fingerprint: string }
@@ -136,11 +137,11 @@ export function songSettingsPatch(s: SongSettings, action: SongAction): Partial<
       return { scrollSyncBpm: !s.scrollSyncBpm }
     case 'setTuning':
       return { tuning: action.id }
-    case 'overrideChord':
-      return { overrides: { ...s.overrides, [action.original]: action.symbol } }
-    case 'clearOverride': {
+    case 'overrideChords':
+      return { overrides: { ...s.overrides, ...Object.fromEntries(action.originals.map((o) => [o, action.symbol])) } }
+    case 'clearOverrides': {
       const next = { ...s.overrides }
-      delete next[action.original]
+      for (const o of action.originals) delete next[o]
       return { overrides: next }
     }
     case 'clearAllOverrides':

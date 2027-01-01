@@ -18,6 +18,7 @@ import {
 } from '../store/recordings'
 import { startMixSession, type MixSession } from '../audio/recordMix'
 import { saveAppFile } from '../native/fileStorage'
+import { useToast } from './Toast'
 import { RecordingRow } from './song/RecordingRow'
 import { recordingFilename } from './song/recordingFile'
 
@@ -82,6 +83,8 @@ export function Recorder({ songId, songTitle, mode, onModeChange }: {
   // o modo pode mudar (mic/câmera) enquanto este componente segue montado;
   // uma gravação em andamento deve continuar no modo em que começou
   const activeModeRef = useRef<RecordingKind>(mode)
+  const mountedRef = useRef(true)
+  const showToast = useToast()
 
   useEffect(() => {
     let cancelled = false
@@ -125,12 +128,16 @@ export function Recorder({ songId, songTitle, mode, onModeChange }: {
   }, [mode])
 
   // encerra microfone/câmera e gravação em andamento se a música mudar ou o gravador fechar
-  useEffect(() => () => {
-    if (timerRef.current) window.clearInterval(timerRef.current)
-    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    videoStreamRef.current?.getTracks().forEach((t) => t.stop())
-    mixRef.current?.stop()
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (timerRef.current) window.clearInterval(timerRef.current)
+      if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      videoStreamRef.current?.getTracks().forEach((t) => t.stop())
+      mixRef.current?.stop()
+    }
   }, [])
 
   const audioRecordings = recordings?.filter((r) => r.kind === 'audio') ?? []
@@ -164,11 +171,14 @@ export function Recorder({ songId, songTitle, mode, onModeChange }: {
         armRecorder(mr, 'video')
       } else {
         const micStream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_CONSTRAINTS })
+        // fechou o gravador enquanto o microfone ligava: desiste, senão gravaria sem ninguém ver
+        if (!mountedRef.current) { micStream.getTracks().forEach((t) => t.stop()); return }
         streamRef.current = micStream
         const backing = audioRecordings.filter((r) => layerIds.has(r.id))
         let recordStream = micStream
         if (backing.length > 0) {
           const mix = await startMixSession(micStream, backing.map((r) => r.blob))
+          if (!mountedRef.current) { mix.stop(); return }
           mixRef.current = mix
           recordStream = mix.stream
         }
@@ -179,6 +189,7 @@ export function Recorder({ songId, songTitle, mode, onModeChange }: {
         armRecorder(mr, 'audio')
       }
     } catch {
+      if (mode === 'audio') streamRef.current?.getTracks().forEach((t) => t.stop())
       setStatus('denied')
     }
   }
@@ -200,9 +211,11 @@ export function Recorder({ songId, songTitle, mode, onModeChange }: {
       mixRef.current?.stop()
       mixRef.current = null
       void saveRecording(songId, blob, durationMs, kind, layered).then(setRecordings)
+        .catch(() => showToast('Não consegui guardar a gravação no app (sem espaço?).', { duration: 8000 }))
       // além de guardar no app (pra tocar/empilhar), salva uma cópia em
       // Documentos/CifrasGroup no aparelho — é o arquivo "de verdade" que sai do app
       void saveAppFile(kind === 'video' ? 'videos' : 'audios', recordingFilename(songTitle, '', Date.now(), blob.type, kind), blob)
+        .catch(() => showToast('Não consegui salvar a cópia da gravação em Documentos.'))
     }
     mediaRecorderRef.current = mr
     startTimeRef.current = Date.now()

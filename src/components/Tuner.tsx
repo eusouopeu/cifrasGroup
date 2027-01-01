@@ -151,7 +151,6 @@ export function Tuner({ onClose, tuning = STANDARD_TUNING, embedded = false }: {
               const sample = pitchFromBuffer(essentia, buf, ctx.sampleRate)
               if (sample && sample.frequency > 60 && sample.frequency < 1500 && sample.confidence >= CLARITY_THRESHOLD) {
                 let freq = sample.frequency
-                const prevSmoothed = smoothedRef.current
                 const now = performance.now()
                 // uma pausa longa (troca de corda/nota) descarta o histórico —
                 // sem isso a suavização "puxa" a leitura nova pra trás por um instante
@@ -160,6 +159,9 @@ export function Tuner({ onClose, tuning = STANDARD_TUNING, embedded = false }: {
                   smoothedRef.current = null
                 }
                 lastAcceptedAtRef.current = now
+                // lido depois do descarte: numa afinação com cordas em oitava (Drop D,
+                // DADGAD), a corda nova era "corrigida" para a oitava da anterior
+                const prevSmoothed = smoothedRef.current
                 if (prevSmoothed) {
                   // erro de oitava: o detector às vezes prende no dobro/metade
                   // do período real quando um harmônico é mais forte que a fundamental

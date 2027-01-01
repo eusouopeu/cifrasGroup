@@ -3,7 +3,7 @@
  * C  Cm  C7  C7M  C7+  C°  Cº  Cdim  Cm7(b5)  Cø  C7(b9,b13)  C9  C4  Csus4  C/G ...
  */
 
-import { nameOf, pcOf, preferFlatsForKey } from './notes'
+import { nameOf, pcOf, preferFlatsForKey, preferFlatsForTonality } from './notes'
 
 export type Triad = 'maj' | 'min' | 'dim' | 'aug' | 'sus2' | 'sus4' | 'power'
 export type Seventh = null | 'b7' | 'maj7' | 'dim7'
@@ -49,8 +49,11 @@ function normalizeSuffix(raw: string): string {
   // notação com alteração depois do grau ("13-", "9+", "5-") é comum em
   // cifras brasileiras — reordena para o formato canônico (alteração antes)
   s = s.replace(/(4|5|6|9|11|13)([-+])/g, (_m, deg, sign) => (sign === '-' ? 'b' : '#') + deg)
-  // barra restante aqui só pode ser separador de tensões dentro de parênteses
-  // ("4/9" = add4 + add9) — a barra de baixo já foi extraída antes desta função
+  s = s.replace(/7\+(?=\/)/g, '7M') // "C7+/9" = 7M com 9ª, não 7 com #9
+  s = s.replace(/^4(?=\/)/, 'sus4') // "E4/7/9" = suspenso, como "E4"
+  s = s.replace(/^mb5\/7$/, 'm7b5') // "F#m5-/7" = meio-diminuto
+  // barra restante aqui só pode ser separador de tensões ("7/9", "(4/9)") —
+  // a barra de baixo já foi extraída antes desta função
   s = s.replace(/[()\[\]\s,/]/g, '')
   // "7M" e "M7" valem maj7 em qualquer posição, não só no início:
   // "Cm(7M)" chega aqui como "m7M" e precisa virar "mmaj7".
@@ -68,6 +71,9 @@ function normalizeSuffix(raw: string): string {
   s = s.replace(/^min/, 'm')
   return s
 }
+
+/** grau depois de barra ("Am7/9", "C#m7/5-", "E7/b13"): é tensão, não baixo */
+const SLASH_DEGREE = /^[#b+-]?(?:2|4|5|6|7M?|9|11|13)[#b+-]?(?:\([^)]*\))?$/
 
 const TENSION_TOKEN = /^(b|#|\+|-)?(4|5|6|9|11|13)/
 
@@ -96,7 +102,7 @@ export function parseChord(raw: string): Chord | null {
   // existir um mecanismo de verificação mais esperto (contexto da linha).
   if (m[1] === 'E' && m[2] === '' && m[3] === 'M') return null
 
-  let rest = m[3].replace(/6\s*\/\s*9/g, '69') // "C6/9" é sufixo, não inversão
+  let rest = m[3]
   let bassPc: number | null = null
   // barra de baixo só conta fora de parênteses — "G7(4/9)" é add4+add9, não
   // um acorde com baixo diferente; "G7(4)/9" ou "C/G" continuam funcionando
@@ -106,7 +112,12 @@ export function parseChord(raw: string): Chord | null {
     const ch = rest[i]
     if (ch === '(') depth++
     else if (ch === ')') depth--
-    else if (ch === '/' && depth === 0) { slash = i; break }
+    else if (ch === '/' && depth === 0) {
+      // "C6/9", "Am7/9", "C7M/9/E": barra seguida de grau separa tensão
+      if (SLASH_DEGREE.test(rest.slice(i + 1).split('/')[0])) continue
+      slash = i
+      break
+    }
   }
   if (slash >= 0) {
     const bassRaw = rest.slice(slash + 1)
@@ -116,7 +127,8 @@ export function parseChord(raw: string): Chord | null {
     rest = rest.slice(0, slash)
   }
 
-  const suffixOriginal = m[3]
+  // sem o baixo, mas com as tensões depois de barra ("6/9", "7(4/9)")
+  const suffixOriginal = rest
   let s = normalizeSuffix(rest)
 
   // --- tríade base ---
@@ -270,7 +282,7 @@ export function parseChord(raw: string): Chord | null {
     tensions,
     intervals,
     pcs: [...new Set(pcs)],
-    suffix: suffixOriginal.split('/')[0],
+    suffix: suffixOriginal,
   }
 }
 
@@ -287,6 +299,14 @@ export function transposeSymbol(symbol: string, semitones: number, preferFlats?:
   let out = nameOf(newRoot, flats) + c.suffix
   if (c.bassPc !== null) out += '/' + nameOf((c.bassPc + semitones + 120) % 12, flats)
   return out
+}
+
+/** Grafia das notas de um acorde: segue o acidente da fundamental; sem acidente, a armadura do acorde. */
+export function chordPrefersFlats(symbol: string): boolean {
+  const accidental = /^[A-G]([#b♯♭])/.exec(symbol)?.[1]
+  if (accidental) return accidental === 'b' || accidental === '♭'
+  const c = parseChord(symbol)
+  return c !== null && preferFlatsForTonality(c.rootPc, c.triad === 'min' || c.triad === 'dim')
 }
 
 /** Constrói um símbolo a partir de fundamental + sufixo de catálogo. */
