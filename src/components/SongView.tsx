@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ArrowDownIcon, ArrowLeftIcon, ArrowPathIcon, ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUturnLeftIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, MicrophoneIcon, MinusIcon, MusicalNoteIcon, PauseIcon, PencilIcon, PencilSquareIcon, PlayIcon, PlusIcon, SparklesIcon, Squares2X2Icon, StopIcon, VideoCameraIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { chordSequence, guessKeyFromSymbols, guessKeyModeFromSymbols } from '../cifra/parse'
 import { buildView, viewToText } from '../cifra/view'
 import { rhythmById } from '../data/rhythms'
-import { nameOf, preferFlatsForKey } from '../theory/notes'
+import { keyName } from '../theory/notes'
 import { guessPaletteFromSymbols, PALETTES } from '../theory/palettes'
 import { tuningById, type Tuning } from '../theory/tunings'
 import type { Song, SongSettings } from '../store/db'
@@ -88,10 +88,13 @@ export function SongView({
 }) {
   const s = song.settings
   const [panel, setPanel] = useState<Panel>(null)
-  const [inspect, setInspect] = useState<string | null>(null)
+  // ficha aberta: acordes ORIGINAIS que ela edita. Guardar o símbolo exibido fazia a
+  // segunda troca cair em outro acorde da música quando a primeira virava igual a ele
+  const [inspecting, setInspecting] = useState<string[] | null>(null)
   // faixa de acordes deslizante: null = fechada; focus = símbolo em destaque
   const [chordStrip, setChordStrip] = useState<{ focus: string | null } | null>(null)
-  const [scrollBarOpen, setScrollBarOpen] = useState(false)
+  // a velocidade é lembrada por música: se ela já abre rolando, o controle de pausar fica à vista
+  const [scrollBarOpen, setScrollBarOpen] = useState(s.scrollSpeed > 0)
   // modo tocar: só a cifra e o controle de rolagem na tela
   const [playMode, setPlayMode] = useState(false)
   // rolagem inteligente: segue o acorde ouvido no microfone (só liga por botão)
@@ -102,17 +105,12 @@ export function SongView({
   const [editSubTab, setEditSubTab] = useState<'texto' | 'marcar'>('texto')
   const [rawDraft, setRawDraft] = useState(song.raw)
   const [tunerOpen, setTunerOpen] = useState(false)
+  // relativa ao tom original, para acompanhar a transposição
   const [manualAnalysisKey, setManualAnalysisKey] = useState<number | null>(null)
   const [recordMode, setRecordMode] = useState<RecordingKind>('audio')
   // tamanho do texto, tablatura e instrumento são preferências globais (aba
   // Configurações, ou os atalhos no cabeçalho das outras abas)
   const [display] = useDisplayDefaults()
-  useEffect(() => {
-    setManualAnalysisKey(null)
-    setChordStrip(null)
-    setEditingRaw(false)
-    setEditSubTab('texto')
-  }, [song.id])
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const showToast = useToast()
@@ -130,7 +128,7 @@ export function SongView({
   const view = useMemo(
     () => buildView(song.raw, s),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [song.raw, s.simplifyLevel, s.threshold, s.paletteId, s.transpose, s.overrides, s.manualChordTokens],
+    [song.raw, s.simplifyLevel, s.threshold, s.paletteId, s.transpose, s.capo, s.overrides, s.manualChordTokens],
   )
   const rhythm = rhythmById(s.rhythmId)
   const metronome = useMetronome(rhythm, s.bpm, s.playPattern, s.playClick)
@@ -172,7 +170,7 @@ export function SongView({
     // o gravador flutuante fica: fechá-lo encerraria a gravação em andamento
     setPanel((p) => (p === 'gravar' ? p : null))
     setChordStrip(null)
-    setInspect(null)
+    setInspecting(null)
     setEditingTitle(false)
     setPlayMode(true)
   }
@@ -183,6 +181,7 @@ export function SongView({
   }
 
   const startEditingRaw = () => {
+    if (editingRaw) return // tocar de novo no lápis descartava o que já foi digitado
     setChordStrip(null)
     setRawDraft(song.raw)
     setEditSubTab('texto')
@@ -196,7 +195,7 @@ export function SongView({
     const savedText = viewToText(buildView(rawDraft, s), song.title, song.artist)
     void saveAppFile('cifras', `${song.title || 'cifra'}.txt`, savedText).then((res) => {
       showToast(res.savedToDevice ? 'Cifra atualizada e salva em Documentos/CifrasGroup.' : 'Cifra atualizada.')
-    })
+    }).catch(() => showToast('Cifra atualizada no app, mas não consegui salvar a cópia em Documentos.'))
   }
 
   // voltar do Android: a música é a camada de baixo; o resto fecha na ordem inversa em que abriu
@@ -204,7 +203,7 @@ export function SongView({
   useBackLayer(playMode, exitPlayMode)
   useBackLayer(panel !== null, () => setPanel(null))
   useBackLayer(chordStrip !== null, () => setChordStrip(null))
-  useBackLayer(inspect !== null, () => setInspect(null))
+  useBackLayer(inspecting !== null, () => setInspecting(null))
   useBackLayer(editingTitle, () => setEditingTitle(false))
   useBackLayer(editingRaw, () => {
     if (rawDraft !== song.raw && !window.confirm('Descartar as mudanças no texto da cifra?')) return
@@ -219,8 +218,9 @@ export function SongView({
 
   const mapSymbol = (orig: string) => view.map.get(orig) ?? orig
   const followEvents = useMemo(() => chordEvents(view.parsed.lines, mapSymbol), [view.parsed, view.map])
-  const follow = useChordFollow(scrollRef, followEvents, soundingShift(s.capo, tuningById(s.tuning, customTunings).strings), followOn && !editingRaw)
-  const originalOf = (displayed: string) => [...view.map.entries()].find(([, v]) => v === displayed)?.[0]
+  const follow = useChordFollow(scrollRef, followEvents, soundingShift(view.capo, tuningById(s.tuning, customTunings).strings), followOn && !editingRaw)
+  const openChordSheet = (displayed: string) => setInspecting([...view.map.entries()].filter(([, v]) => v === displayed).map(([orig]) => orig))
+  const inspect = inspecting?.length ? mapSymbol(inspecting[0]) : null
   // símbolos exibidos que vieram de uma troca manual (para destacar nos grids)
   const overriddenSymbols = useMemo(
     () => new Set(Object.keys(s.overrides).map((orig) => view.map.get(orig)).filter((x): x is string => !!x)),
@@ -231,7 +231,7 @@ export function SongView({
   // por padrão a tônica mais provável da versão exibida, mas o usuário pode trocar
   const displayedSeq = useMemo(() => chordSequence(view.parsed).map(mapSymbol), [view.parsed, view.map])
   const guessedAnalysisKey = useMemo(() => guessKeyFromSymbols(displayedSeq) ?? 0, [displayedSeq])
-  const analysisKeyPc = manualAnalysisKey ?? guessedAnalysisKey
+  const analysisKeyPc = manualAnalysisKey === null ? guessedAnalysisKey : (((manualAnalysisKey + view.effectiveTranspose) % 12) + 12) % 12
 
   // tom e "emoção" originais — só usados pra rotular a barra de ferramentas
   // quando nada foi mudado à mão (transpose 0 / paleta "original"); sempre a
@@ -311,8 +311,8 @@ export function SongView({
       {!playMode && <nav className="toolbar">
         <ToolButton active={panel === 'tom'} onClick={() => togglePanel('tom')} label="Tom" value={
           view.effectiveTranspose === 0
-            ? (detectedKey ? nameOf(detectedKey.pc, preferFlatsForKey(detectedKey.pc)) + (detectedKey.minor ? 'm' : '') : 'Original')
-            : (transposedKey ? nameOf(transposedKey.pc, preferFlatsForKey(transposedKey.pc)) + (transposedKey.minor ? 'm' : '') : (view.effectiveTranspose > 0 ? '+' : '') + view.effectiveTranspose)
+            ? (detectedKey ? keyName(detectedKey.pc, detectedKey.minor) : 'Original')
+            : (transposedKey ? keyName(transposedKey.pc, transposedKey.minor) : (view.effectiveTranspose > 0 ? '+' : '') + view.effectiveTranspose)
         } />
         <ToolButton active={panel === 'simplificar'} onClick={() => togglePanel('simplificar')} label="Nível" value={String(s.simplifyLevel)} flash={level2JustOff} />
         <ToolButton active={panel === 'cor'} onClick={() => togglePanel('cor')} label="Emoção" value={
@@ -330,7 +330,7 @@ export function SongView({
           focus={chordStrip.focus}
           overridden={overriddenSymbols}
           preferredVoicings={s.preferredVoicings}
-          onSelect={(symbol) => { setChordStrip({ focus: symbol }); setInspect(symbol) }}
+          onSelect={(symbol) => { setChordStrip({ focus: symbol }); openChordSheet(symbol) }}
           onClose={() => setChordStrip(null)}
         />
       )}
@@ -346,7 +346,8 @@ export function SongView({
                 dispatch={dispatch}
                 analysisKeyPc={analysisKeyPc}
                 guessedAnalysisKey={guessedAnalysisKey}
-                onAnalysisKey={setManualAnalysisKey}
+                soundShift={soundingShift(view.capo, tuning.strings)}
+                onAnalysisKey={(pc) => setManualAnalysisKey(pc === null ? null : pc - view.effectiveTranspose)}
               />
             )}
             {panel === 'simplificar' && <SimplifyPanel s={s} view={view} dispatch={dispatch} mapSymbol={mapSymbol} />}
@@ -361,7 +362,7 @@ export function SongView({
                 onSaveCustomTuning={onSaveCustomTuning}
                 onDeleteCustomTuning={onDeleteCustomTuning}
                 overriddenSymbols={overriddenSymbols}
-                onInspect={setInspect}
+                onInspect={openChordSheet}
                 onOpenTuner={() => setTunerOpen(true)}
                 onRestoreAllOverrides={() => {
                   dispatch({ type: 'clearAllOverrides' })
@@ -383,9 +384,9 @@ export function SongView({
         </div>
       )}
 
-      {s.capo > 0 && !playMode && (
+      {view.capo > 0 && !playMode && (
         <div className="bg-[color-mix(in_srgb,var(--accent)_16%,var(--bg2))] border-b border-line py-1 px-[.7rem] text-[.75rem]">
-          Capotraste na {s.capo}ª casa
+          Capotraste na {view.capo}ª casa
         </div>
       )}
 
@@ -468,33 +469,32 @@ export function SongView({
               <div className="mt-8 text-[.75rem] text-dim">
                 {song.source && <a href={song.source} target="_blank" rel="noreferrer">fonte original</a>}
               </div>
+              {/* sem esta folga, a última seção nunca sobe até o topo e o loop dela não voltava */}
+              {loop.active && <div className="h-screen" aria-hidden="true" />}
             </>
           )}
         </div>
 
-        {!editingRaw && inspect && (
+        {!editingRaw && inspecting && inspect && (
           <ChordSheet
             key={inspect}
             symbol={inspect}
             instrument={display.instrument}
             threshold={s.threshold}
             tuning={tuning}
-            isOverridden={overriddenSymbols.has(inspect)}
+            isOverridden={inspecting.some((orig) => orig in s.overrides)}
             preferredFingerprint={s.preferredVoicings[inspect]}
             onPick={(newSym) => {
-              const original = originalOf(inspect)
-              if (original) dispatch({ type: 'overrideChord', original, symbol: newSym })
               // fica aberto (não fecha) para dar pra comparar mais de uma opção;
               // segue mostrando o acorde recém-escolhido, não mais o antigo
-              setInspect(newSym)
+              dispatch({ type: 'overrideChords', originals: inspecting, symbol: view.move(newSym, -view.effectiveTranspose) })
             }}
             onReset={() => {
-              const original = originalOf(inspect)
-              if (original) dispatch({ type: 'clearOverride', original })
-              setInspect(null)
+              dispatch({ type: 'clearOverrides', originals: inspecting })
+              setInspecting(null)
             }}
             onPreferVoicing={(fingerprint) => dispatch({ type: 'setPreferredVoicing', symbol: inspect, fingerprint })}
-            onClose={() => setInspect(null)}
+            onClose={() => setInspecting(null)}
           />
         )}
       </div>

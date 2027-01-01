@@ -3,7 +3,7 @@
  * C  Cm  C7  C7M  C7+  C°  Cº  Cdim  Cm7(b5)  Cø  C7(b9,b13)  C9  C4  Csus4  C/G ...
  */
 
-import { nameOf, pcOf, preferFlatsForKey } from './notes'
+import { nameOf, pcOf, preferFlatsForKey, preferFlatsForTonality } from './notes'
 
 export type Triad = 'maj' | 'min' | 'dim' | 'aug' | 'sus2' | 'sus4' | 'power'
 export type Seventh = null | 'b7' | 'maj7' | 'dim7'
@@ -299,6 +299,14 @@ export function transposeSymbol(symbol: string, semitones: number, preferFlats?:
   let out = nameOf(newRoot, flats) + c.suffix
   if (c.bassPc !== null) out += '/' + nameOf((c.bassPc + semitones + 120) % 12, flats)
   return out
+}
+
+/** Grafia das notas de um acorde: segue o acidente da fundamental; sem acidente, a armadura do acorde. */
+export function chordPrefersFlats(symbol: string): boolean {
+  const accidental = /^[A-G]([#b♯♭])/.exec(symbol)?.[1]
+  if (accidental) return accidental === 'b' || accidental === '♭'
+  const c = parseChord(symbol)
+  return c !== null && preferFlatsForTonality(c.rootPc, c.triad === 'min' || c.triad === 'dim')
 }
 
 /** Constrói um símbolo a partir de fundamental + sufixo de catálogo. */

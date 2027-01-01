@@ -147,3 +147,10 @@ seções de cada música, ou "música inteira" quando a cifra não tem seções.
 `cifra/medley.ts` monta a cifra com cabeçalhos `[Música — Seção]`, acordes no tom
 em que cada música está e capo devolvido ao som real. A música nova recebe a tag
 `medley`, entra no fim da lista e abre na hora.
+
+## Gravação dos dados
+
+Mudança no banco usa `setDb((db) => …)`, nunca o `db` da tela: "Desfazer" e ações
+seguidas apagavam o que veio no meio. `loadDBAsync` propaga a falha de leitura
+para a tela de recuperação; `store/idb.ts` reabre a conexão fechada pelo sistema e
+avisa quando falta espaço.

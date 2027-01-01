@@ -150,3 +150,22 @@ números; a meta se escolhe tocando nele ou em Configurações → Prática.
 Na aba Gravações, com 2+ tomadas do mesmo tipo, o ícone de balança abre
 `RecordingCompare`: A (mais antiga) × B (mais recente) por padrão, um player
 com chave A|B que mantém o ponto ao trocar.
+
+## Tom, trocas manuais e capotraste
+
+`cifra/keySpelling.ts#keyTransposer` estima o tom uma vez e move todos os
+acordes junto com a tônica (D → E dá C#m, não Dbm). `view.move` é o transpositor
+da música aberta; não use `transposeSymbol` para texto que aparece na cifra.
+
+`settings.overrides` guarda a troca no tom original (bancos antigos são
+convertidos em `store/db.ts#normalize`, com `overridesInOriginalKey`). A ficha do
+acorde edita os acordes originais de onde foi aberta, não o símbolo exibido.
+
+`view.capo` é o capotraste em uso: o escolhido à mão ou, no tom original, o do
+cabeçalho da cifra. "Detectar tom" desconta esse capo e a afinação.
+
+O loop acrescenta uma folga no fim da cifra para a última seção também voltar.
+`SongView` é montada de novo a cada música (`key={song.id}`).
+
+Digitação de acorde exige a terça da tríade, mesmo com 9ª ou #9. Mudou o leitor
+de acordes ou a dificuldade: suba `META_VERSION` (`cifra/meta.ts`).

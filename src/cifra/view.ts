@@ -5,7 +5,8 @@
  */
 
 import type { SongSettings } from '../store/db'
-import { transposeSymbol } from '../theory/chord'
+import { keyTransposer, type Transposer } from './keySpelling'
+import { CAPO_MAX } from '../store/limits'
 import { applyPalette, paletteById } from '../theory/palettes'
 import { rankKeys, simplifyLevel1, type KeyOption, type Substitution } from '../theory/simplify'
 import { chordSequence, parseCifra, renderChordLine, uniqueChords, type ParsedCifra } from './parse'
@@ -27,6 +28,10 @@ export interface CifraView {
   sectionKeys: SectionKeyInfo[]
   /** transposição efetiva aplicada (inclui o nível 2) */
   effectiveTranspose: number
+  /** casa do capotraste em uso: a escolhida à mão ou, no tom original, a que a própria cifra pede */
+  capo: number
+  /** transpõe um acorde com a grafia do tom desta música */
+  move: Transposer
   suggestedCapo: number
   displayedChords: { symbol: string; count: number }[]
   /** acordes depois do nível 1 mas ANTES de qualquer paleta — base estável para
@@ -42,7 +47,7 @@ export interface CifraView {
  * Sinaliza quando o trecho discorda do tom escolhido globalmente — indício de
  * modulação interna que o ranking único não capturaria.
  */
-function buildSectionKeys(parsed: ParsedCifra, afterPalette: Map<string, string>, globalBestSemitones: number): SectionKeyInfo[] {
+function buildSectionKeys(parsed: ParsedCifra, afterPalette: Map<string, string>, globalBestSemitones: number, move: Transposer): SectionKeyInfo[] {
   const segments: { label: string; symbols: string[] }[] = [{ label: 'Início', symbols: [] }]
   for (const line of parsed.lines) {
     if (line.kind === 'section') {
@@ -59,7 +64,7 @@ function buildSectionKeys(parsed: ParsedCifra, afterPalette: Map<string, string>
   for (const seg of segments) {
     // trecho curto demais (1 acorde ou menos) não sustenta um "tom" próprio
     if (new Set(seg.symbols).size < 2) continue
-    const best = rankKeys(seg.symbols)[0]
+    const best = rankKeys(seg.symbols, move)[0]
     if (!best) continue
     out.push({ label: seg.label, best, differsFromGlobal: best.semitones !== globalBestSemitones })
   }
@@ -85,8 +90,9 @@ export function buildView(raw: string, settings: SongSettings): CifraView {
 
   // --- nível 2: melhor tom ---
   const seqAfter = seq.map((s) => afterPalette.get(s) ?? s)
-  const keyRanking = rankKeys(seqAfter)
-  const sectionKeys = buildSectionKeys(parsed, afterPalette, keyRanking[0]?.semitones ?? 0)
+  const move = keyTransposer(seqAfter)
+  const keyRanking = rankKeys(seqAfter, move)
+  const sectionKeys = buildSectionKeys(parsed, afterPalette, keyRanking[0]?.semitones ?? 0, move)
 
   let transpose = settings.transpose
   let suggestedCapo = 0
@@ -98,8 +104,8 @@ export function buildView(raw: string, settings: SongSettings): CifraView {
   // --- transposição + overrides ---
   const map = new Map<string, string>()
   for (const [from, to] of afterPalette) {
-    const moved = transpose === 0 ? to : transposeSymbol(to, transpose)
-    map.set(from, settings.overrides[from] ?? moved)
+    // a troca manual é guardada no tom original, então acompanha a mudança de tom
+    map.set(from, move(settings.overrides[from] ?? to, transpose))
   }
 
   const counts = new Map<string, number>()
@@ -126,6 +132,8 @@ export function buildView(raw: string, settings: SongSettings): CifraView {
     substitutions,
     keyRanking,
     sectionKeys,
+    move,
+    capo: settings.capo > 0 ? settings.capo : transpose === 0 && parsed.capo !== null && parsed.capo <= CAPO_MAX ? parsed.capo : 0,
     effectiveTranspose: transpose,
     suggestedCapo,
     displayedChords,

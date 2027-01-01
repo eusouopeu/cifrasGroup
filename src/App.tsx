@@ -19,7 +19,7 @@ import { deleteCustomTuning, loadCustomTunings, saveCustomTuning } from './store
 import { getDisplayDefaults } from './store/defaults'
 import { deleteAllRecordings } from './store/recordings'
 import { maybeRunAutoBackup } from './store/autoBackup'
-import { addPracticeDay } from './store/practiceGoals'
+import { addPracticeDay, dayKey } from './store/practiceGoals'
 import { computeSongMeta } from './cifra/meta'
 import { addToList, orderedListSongIds } from './store/listOrder'
 import type { Tuning } from './theory/tunings'
@@ -79,6 +79,7 @@ export default function App() {
   const [sharedUrl, setSharedUrl] = useState<string | null>(null)
   const [customTunings, setCustomTunings] = useState<Tuning[]>([])
   const [importChoice, setImportChoice] = useState<Backup | null>(null)
+  const [loadError, setLoadError] = useState<Error | null>(null)
   const showToast = useToast()
 
   useEffect(() => {
@@ -88,10 +89,12 @@ export default function App() {
       const withDemo = withDemoSong(loaded)
       setDb(withDemo)
       void maybeRunAutoBackup(withDemo)
+    }).catch((e: unknown) => {
+      if (!cancelled) setLoadError(new Error(`Não consegui abrir a biblioteca. ${e instanceof Error ? e.message : ''}`.trim()))
     })
     void loadCustomTunings().then((loaded) => {
       if (!cancelled) setCustomTunings(loaded)
-    })
+    }).catch(() => { /* mesma falha de leitura da biblioteca, já avisada acima */ })
     return () => { cancelled = true }
   }, [])
 
@@ -161,10 +164,12 @@ export default function App() {
     return true
   })
 
+  // cai na tela de recuperação (ErrorScreen): "tentar de novo" relê o banco
+  if (loadError) throw loadError
   if (!db) return <div className="empty">Carregando…</div>
 
   const patchSettings = (id: string, patch: Partial<SongSettings>) => {
-    setDb({
+    setDb((db) => db && {
       ...db,
       songs: {
         ...db.songs,
@@ -174,7 +179,7 @@ export default function App() {
   }
 
   const patchSong = (id: string, patch: Partial<Pick<DB['songs'][string], 'title' | 'artist' | 'notes' | 'tags'>>) => {
-    setDb({
+    setDb((db) => db && {
       ...db,
       songs: { ...db.songs, [id]: { ...db.songs[id], ...patch, updatedAt: Date.now() } },
     })
@@ -185,7 +190,7 @@ export default function App() {
   // guarda o texto anterior pra dar 1 nível de desfazer (colar errado, apagar
   // trecho sem querer) sem precisar de histórico completo
   const changeRaw = (id: string, raw: string) => {
-    setDb({
+    setDb((db) => db && {
       ...db,
       songs: {
         ...db.songs,
@@ -243,7 +248,7 @@ export default function App() {
             return
           }
           const id = newId()
-          setDb({
+          setDb((db) => db && {
             ...db,
             songs: {
               ...db.songs,
@@ -281,6 +286,8 @@ export default function App() {
     return (
       <>
         <SongView
+          // outra música = tela nova: rolagem no topo, sem painel, loop ou título em edição da anterior
+          key={song.id}
           song={song}
           onBack={() => setRoute({ view: 'library' })}
           onChange={(patch) => patchSettings(song.id, patch)}
@@ -302,7 +309,7 @@ export default function App() {
             db={db}
             onClose={() => setPicker(null)}
             onPick={(listId) => {
-              setDb({
+              setDb((db) => db && {
                 ...db,
                 lists: db.lists.map((l) => (l.id === listId ? addToList(l, picker) : l)),
               })
@@ -311,7 +318,7 @@ export default function App() {
             onCreate={(name) => {
               const id = newId()
               const now = Date.now()
-              setDb({ ...db, lists: [...db.lists, { id, name, description: '', songIds: [picker], addedAt: { [picker]: now }, createdAt: now }] })
+              setDb((db) => db && { ...db, lists: [...db.lists, { id, name, description: '', songIds: [picker], addedAt: { [picker]: now }, createdAt: now }] })
               setPicker(null)
             }}
           />
@@ -325,12 +332,15 @@ export default function App() {
   // continuam intactas no aparelho, mesmo se o app fechar antes do toast sumir
   const DELETE_UNDO_MS = 8000
   const onDeleteSong = (id: string) => {
-    const prev = db
     const song = db.songs[id]
     if (!song) return
-    const songs = { ...db.songs }
-    delete songs[id]
-    setDb({ ...db, songs, lists: db.lists.map((l) => ({ ...l, songIds: l.songIds.filter((x) => x !== id) })) })
+    const listsBefore = db.lists
+    setDb((db) => {
+      if (!db) return db
+      const songs = { ...db.songs }
+      delete songs[id]
+      return { ...db, songs, lists: db.lists.map((l) => ({ ...l, songIds: l.songIds.filter((x) => x !== id) })) }
+    })
     let undone = false
     const timer = window.setTimeout(() => {
       if (!undone) void deleteAllRecordings(id)
@@ -341,7 +351,17 @@ export default function App() {
       onAction: () => {
         undone = true
         window.clearTimeout(timer)
-        setDb(prev)
+        // devolve só a música e o lugar dela nas listas: voltar o banco inteiro
+        // apagava o que foi importado ou editado antes de tocar em "Desfazer"
+        setDb((db) => db && {
+          ...db,
+          songs: { ...db.songs, [id]: song },
+          lists: db.lists.map((l) => {
+            const at = listsBefore.find((b) => b.id === l.id)?.songIds.indexOf(id) ?? -1
+            if (at < 0 || l.songIds.includes(id)) return l
+            return { ...l, songIds: [...l.songIds.slice(0, at), id, ...l.songIds.slice(at)] }
+          }),
+        })
       },
     })
   }
@@ -351,9 +371,9 @@ export default function App() {
     if (!song) return
     const copyId = newId()
     const now = Date.now()
-    setDb({
+    setDb((db) => db && {
       ...db,
-      songs: { ...db.songs, [copyId]: { ...song, id: copyId, title: `${song.title} (cópia)`, createdAt: now, updatedAt: now } },
+      songs: { ...db.songs, [copyId]: { ...song, id: copyId, title: `${song.title} (cópia)`, createdAt: now, updatedAt: now, practice: { ...DEFAULT_PRACTICE } } },
     })
     showToast(`"${song.title} (cópia)" criada.`)
   }
@@ -368,7 +388,7 @@ export default function App() {
             onNew={() => setRoute({ view: 'import' })}
             onDeleteSong={onDeleteSong}
             onDuplicateSong={onDuplicateSong}
-            onSetGoal={(weeklyGoalMin) => setDb({ ...db, weeklyGoalMin })}
+            onSetGoal={(weeklyGoalMin) => setDb((db) => db && { ...db, weeklyGoalMin })}
           />
         )}
         {libraryTab === 'listas' && (
@@ -376,22 +396,22 @@ export default function App() {
             db={db}
             onOpen={(id, listId) => setRoute({ view: 'song', id, listId })}
             onDuplicateSong={onDuplicateSong}
-            onCreateList={(name) => setDb({ ...db, lists: [...db.lists, { id: newId(), name, description: '', songIds: [], createdAt: Date.now() }] })}
+            onCreateList={(name) => setDb((db) => db && { ...db, lists: [...db.lists, { id: newId(), name, description: '', songIds: [], createdAt: Date.now() }] })}
             onDeleteList={(id) => {
-              const prev = db
-              const list = db.lists.find((l) => l.id === id)
+              const at = db.lists.findIndex((l) => l.id === id)
+              const list = db.lists[at]
               if (!list) return
-              setDb({ ...db, lists: db.lists.filter((l) => l.id !== id) })
-              showToast(`Lista "${list.name}" apagada. As músicas continuam salvas.`, { actionLabel: 'Desfazer', onAction: () => setDb(prev) })
+              setDb((db) => db && { ...db, lists: db.lists.filter((l) => l.id !== id) })
+              showToast(`Lista "${list.name}" apagada. As músicas continuam salvas.`, { actionLabel: 'Desfazer', onAction: () => setDb((db) => db && { ...db, lists: [...db.lists.slice(0, at), list, ...db.lists.slice(at)] }) })
             }}
             onRemoveFromList={(listId, songId) =>
-              setDb({ ...db, lists: db.lists.map((l) => (l.id === listId ? { ...l, songIds: l.songIds.filter((x) => x !== songId) } : l)) })
+              setDb((db) => db && { ...db, lists: db.lists.map((l) => (l.id === listId ? { ...l, songIds: l.songIds.filter((x) => x !== songId) } : l)) })
             }
-            onSetSort={(listId, sort) => setDb({ ...db, lists: db.lists.map((l) => (l.id === listId ? { ...l, sort } : l)) })}
+            onSetSort={(listId, sort) => setDb((db) => db && { ...db, lists: db.lists.map((l) => (l.id === listId ? { ...l, sort } : l)) })}
             onCreateMedley={(listId, title, artist, raw) => {
               const id = newId()
               const now = Date.now()
-              setDb({
+              setDb((db) => db && {
                 ...db,
                 songs: {
                   ...db.songs,
@@ -433,10 +453,10 @@ export default function App() {
           <SettingsTab
             songs={db.songs}
             weeklyGoalMin={db.weeklyGoalMin}
-            onSetGoal={(weeklyGoalMin) => setDb({ ...db, weeklyGoalMin })}
+            onSetGoal={(weeklyGoalMin) => setDb((db) => db && { ...db, weeklyGoalMin })}
             customTunings={customTunings}
             onExport={() =>
-              saveFullBackup(db, `cifrasgroup-backup-${new Date().toISOString().slice(0, 10)}.json`).then((res) => {
+              saveFullBackup(db, `cifrasgroup-backup-${dayKey(Date.now())}.json`).then((res) => {
                 if (res.savedToDevice) showToast(`Backup salvo em ${res.path}.`, { duration: 8000 })
               })
             }
@@ -467,7 +487,7 @@ export default function App() {
                 : { db: incoming.db, idMap: new Map(Object.keys(incoming.db.songs).map((id) => [id, id])) }
             setDb(next)
             setImportChoice(null)
-            void restoreBackupRecordings(incoming, idMap)
+            restoreBackupRecordings(incoming, idMap).catch(() => showToast('As músicas entraram, mas faltou espaço para todas as gravações.', { duration: 8000 }))
             showToast(mode === 'merge' ? 'Backup mesclado com a biblioteca atual.' : 'Backup importado, substituindo a biblioteca.')
           }}
         />

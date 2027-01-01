@@ -11,9 +11,11 @@ adotada vira tarefa ou entra no código.
 
 ## Dúvidas
 
-- Conferir no aparelho (2027.01.01-1): Samurai (Djavan), importada do CifraClub,
+- Conferir no aparelho (2027.01.01-2): Samurai (Djavan), importada do CifraClub,
   com todos os acordes em laranja e mudando com o tom. A página original não pôde
   ser lida na correção; a causa foi reproduzida com linhas equivalentes.
+- Conferir no aparelho (2027.01.01-2), pois dependem de microfone: afinador em Drop D
+  ou DADGAD (cordas D em oitavas diferentes) e "detectar tom" com capotraste.
 - Conferir no aparelho (2026.12.30-2): voltar do sistema fechando painéis, ✓ do
   afinador com o violão, tela acesa com a música parada, área de
   gestos no modo tocar e sessão gravada ao fechar o app pela lista de recentes.

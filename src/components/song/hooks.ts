@@ -149,7 +149,9 @@ export function useSectionLoop(
     // a posição em pixel das linhas marcadas é lida do DOM a cada evento de
     // scroll, em vez de guardada uma vez, então continua certa se o layout mudar
     const onScroll = () => {
-      const endEl = el.querySelector<HTMLElement>(`[data-line-index="${endLine}"]`)
+      // a última linha pode estar fora da tela (tablatura escondida): vale a próxima visível
+      const lines = [...el.querySelectorAll<HTMLElement>('[data-line-index]')]
+      const endEl = lines.find((l) => Number(l.dataset.lineIndex) >= endLine) ?? lines[lines.length - 1]
       if (!endEl) return
       const elTop = el.getBoundingClientRect().top
       const endTop = endEl.getBoundingClientRect().top - elTop + el.scrollTop

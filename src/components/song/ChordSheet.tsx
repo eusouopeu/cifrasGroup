@@ -13,7 +13,7 @@
  */
 import { useState } from 'react'
 import { ArrowUturnLeftIcon, ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import { chordSpelling, parseChord } from '../../theory/chord'
+import { chordPrefersFlats, chordSpelling, parseChord } from '../../theory/chord'
 import { nameOf } from '../../theory/notes'
 import { simplifyChord } from '../../theory/simplify'
 import type { Tuning } from '../../theory/tunings'
@@ -48,7 +48,7 @@ export function ChordSheet({ symbol, instrument, threshold, tuning, isOverridden
   const chord = parseChord(symbol)
   const voicings = allVoicings(symbol, MAX_VOICINGS, tuning.strings)
   const sub = simplifyChord(symbol, threshold)
-  const spelling = chord ? chordSpelling(chord) : []
+  const spelling = chord ? chordSpelling(chord, chordPrefersFlats(symbol)) : []
   const [tab, setTab] = useState<Tab>(sub ? 'facil' : 'manual')
   // "construção mais simples" é redundante nesta seção — o card já mostra o
   // acorde mais simples por definição; o motivo só interessa quando é sobre
@@ -56,7 +56,7 @@ export function ChordSheet({ symbol, instrument, threshold, tuning, isOverridden
   const primaryReason = sub?.reason.split(' · ').filter((r) => r !== 'construção mais simples').join(' · ')
 
   return (
-    <div className="absolute top-0 left-0 right-0 z-[12] max-h-[62vh] overflow-y-auto bg-bg2 border-b border-line rounded-b-[14px] shadow-[0_8px_20px_rgba(0,0,0,.35)] p-[.8rem_1rem] max-[620px]:max-h-[72vh] max-[620px]:p-[.7rem_.8rem]">
+    <div className="absolute top-0 left-0 right-0 z-[25] max-h-[62vh] overflow-y-auto bg-bg2 border-b border-line rounded-b-[14px] shadow-[0_8px_20px_rgba(0,0,0,.35)] p-[.8rem_1rem] max-[620px]:max-h-[72vh] max-[620px]:p-[.7rem_.8rem]">
       <div className="sheet-head">
         <h3 className="mono">{symbol}</h3>
         <button className="icon" onClick={onClose} aria-label="Fechar ficha do acorde"><XMarkIcon /></button>
@@ -209,6 +209,7 @@ function ManualPicker({ current, isOverridden, onPick, onReset }: {
   // fundamental aqui trocava a música de acorde, não de forma — para isso
   // existem a transposição da música inteira e o campo de texto livre.
   const root = c?.rootPc ?? 0
+  const flats = chordPrefersFlats(current)
   // "natureza" = maior ou menor (diminuto conta como menor, já que tem 3ª menor).
   // As que mantêm a natureza do acorde original vêm primeiro; as que a trocam
   // vêm depois, marcadas em outra cor.
@@ -217,7 +218,7 @@ function ManualPicker({ current, isOverridden, onPick, onReset }: {
   const sameNature: string[] = []
   const otherNature: string[] = []
   for (const suf of MANUAL_SUFFIXES) {
-    const sym = nameOf(root) + suf
+    const sym = nameOf(root, flats) + suf
     ;(isMinorNature(parseChord(sym)) === originalIsMinor ? sameNature : otherNature).push(sym)
   }
 

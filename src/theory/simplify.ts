@@ -153,8 +153,9 @@ const MAX_CAPO = 7
 /**
  * Nível 2: ranking de tons por facilidade.
  * @param symbols acordes da música (com repetições — a frequência conta)
+ * @param transpose como transpor um acorde — cifra/keySpelling.ts escolhe a grafia pelo tom da música
  */
-export function rankKeys(symbols: string[]): KeyOption[] {
+export function rankKeys(symbols: string[], transpose: (symbol: string, semitones: number) => string = transposeSymbol): KeyOption[] {
   const counts = new Map<string, number>()
   for (const s of symbols) counts.set(s, (counts.get(s) ?? 0) + 1)
 
@@ -166,7 +167,7 @@ export function rankKeys(symbols: string[]): KeyOption[] {
     let hardestCost = -1
     const uniq: string[] = []
     for (const [sym, n] of counts) {
-      const moved = transposeSymbol(sym, t)
+      const moved = transpose(sym, t)
       const d = chordDifficulty(moved)
       total += d * n
       weight += n

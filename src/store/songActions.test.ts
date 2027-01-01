@@ -31,9 +31,9 @@ describe('songSettingsPatch', () => {
 
   it('a troca manual de um acorde não apaga as outras', () => {
     const s = base({ overrides: { C7M: 'C', G7: 'G' } })
-    expect(songSettingsPatch(s, { type: 'overrideChord', original: 'Am7', symbol: 'Am' }))
+    expect(songSettingsPatch(s, { type: 'overrideChords', originals: ['Am7'], symbol: 'Am' }))
       .toEqual({ overrides: { C7M: 'C', G7: 'G', Am7: 'Am' } })
-    expect(songSettingsPatch(s, { type: 'clearOverride', original: 'C7M' })).toEqual({ overrides: { G7: 'G' } })
+    expect(songSettingsPatch(s, { type: 'clearOverrides', originals: ['C7M'] })).toEqual({ overrides: { G7: 'G' } })
     expect(songSettingsPatch(s, { type: 'clearAllOverrides' })).toEqual({ overrides: {} })
     // o objeto original não pode ser mutado — o React compara por identidade
     expect(s.overrides).toEqual({ C7M: 'C', G7: 'G' })

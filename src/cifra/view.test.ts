@@ -47,7 +47,8 @@ describe('buildView', () => {
   })
 
   it('a troca manual tem a última palavra, por cima de tudo', () => {
-    const view = buildView(RAW, settings({ simplifyLevel: 1, transpose: 2, overrides: { 'C7M(9)': 'Bm7' } }))
+    const view = buildView(RAW, settings({ simplifyLevel: 1, transpose: 2, overrides: { 'C7M(9)': 'Am7' } }))
+    // guardada no tom original, soa 2 semitons acima como o resto
     expect(view.map.get('C7M(9)')).toBe('Bm7')
     // os outros seguem a regra normal
     expect(view.map.get('Dm7(11)')).toBe('Em7')
@@ -100,5 +101,14 @@ describe('viewToText', () => {
     const [chordLine, lyricLine] = viewToText(view, '', '').trim().split('\n')
     expect(chordLine.indexOf('G')).toBe(12)
     expect(lyricLine).toBe('uma letra qualquer')
+  })
+})
+
+describe('capotraste da própria cifra', () => {
+  const raw = 'Capotraste na 2ª casa\n\nG  D\nla'
+  it('vale enquanto a música está no tom original', () => {
+    expect(buildView(raw, settings({})).capo).toBe(2)
+    expect(buildView(raw, settings({ transpose: 1 })).capo).toBe(0)
+    expect(buildView(raw, settings({ capo: 4, transpose: 1 })).capo).toBe(4)
   })
 })

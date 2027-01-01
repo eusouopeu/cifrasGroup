@@ -8,6 +8,7 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { buildBackup } from './backup'
 import type { DB } from './db'
+import { dayKey } from './practiceGoals'
 
 const FOLDER = 'CifrasGroup/Backups'
 const LAST_RUN_KEY = 'cifrasgroup:lastAutoBackupAt'
@@ -15,7 +16,7 @@ const INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
 const KEEP = 3
 
 function backupFilename(): string {
-  return `backup-automatico-${new Date().toISOString().slice(0, 10)}.json`
+  return `backup-automatico-${dayKey(Date.now())}.json`
 }
 
 export async function maybeRunAutoBackup(db: DB): Promise<void> {
