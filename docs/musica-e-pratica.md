@@ -2,7 +2,17 @@
 
 Quando ler: ao mexer em ritmo/metrônomo, rolagem, afinador, voz, exercícios de ouvido, seções da cifra, gravações ou metas de prática.
 Fonte de verdade para: comportamento do áudio, dos exercícios e das contas de prática.
-Atualizado em: 30/12/2026 (movido do `CLAUDE.md`).
+Atualizado em: 01/01/2027 (movido do `CLAUDE.md`).
+
+## O que é uma linha de acordes
+
+Basta um token desconhecido para a linha inteira virar letra (sem cor e sem
+transpor), embora a edição "marcar acordes" mostre cada acorde em laranja.
+`cifra/parse.ts` tolera o que o CifraClub mistura na linha: nome da seção
+(`[Intro] Bm7  E7`, separado em seção + acordes e sempre visível, mesmo com
+tablatura oculta), separadores (`|`, `-`, `/`) e repetições (`2x`, exibidas em
+cinza e não transpostas). Em `theory/chord.ts`, grau depois de barra é tensão
+(`Am7/9`, `C#m7/5-`); nota depois de barra é baixo.
 
 ## Painel Ritmo compacto
 

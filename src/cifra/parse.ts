@@ -19,6 +19,10 @@ export interface CifraLine {
   kind: LineKind
   text: string
   chords: ChordHit[]
+  /** repetições escritas no meio da linha de acordes ("2x"): exibidas, mas não são acordes */
+  marks?: ChordHit[]
+  /** a linha veio com o nome da seção junto ("[Intro] Bm7  E7") */
+  labeled?: boolean
 }
 
 export interface ParsedCifra {
@@ -33,6 +37,14 @@ export interface ParsedCifra {
 // nomes de seção em português (CifraClub/Cifra Nova) e em inglês (Ultimate Guitar e afins)
 const SECTION_RE =
   /^\s*(\[[^\]]+\]|\{[^}]+\}|(intro|primeira parte|segunda parte|refr[ãa]o|verso|verse|chorus|bridge|ponte|solo|final|ending|outro|pr[ée][-\s]?refr[ãa]o|pre[-\s]?chorus|coda|interl[úu]dio|interlude|base)\s*:?\s*)$/i
+
+// nome da seção na mesma linha dos acordes: "[Intro] Bm7  E7" ou "Intro: Bm7  E7"
+const INLINE_SECTION_RE = /^(\s*(?:\[([^\]]+)\]|([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 -]*):)\s*)(\S.*)$/
+
+/** "2x", "(2x)", "x2" */
+const REPEAT_RE = /^\(?(?:\d{1,2}x|x\d{1,2})\)?$/i
+/** pontuação solta entre acordes: | || |: :| - – / . , % ( ) */
+const SEPARATOR_RE = /^[|:()\-–—/.,%*~]+$/
 
 function isTabLine(line: string): boolean {
   if (/^\s*[EADGBe]\|/.test(line)) return true
@@ -57,28 +69,37 @@ export function cleanChordToken(token: string): string {
  * Uma linha é de acordes quando todos os tokens significativos são acordes —
  * ou foram marcados manualmente como acorde pelo usuário (edição de cifra).
  */
-function analyzeChordLine(line: string, manualChordTokens?: Set<string>): ChordHit[] | null {
+function analyzeChordLine(line: string, manualChordTokens?: Set<string>): Pick<CifraLine, 'chords' | 'marks'> | null {
   const tokens = tokenize(line)
   if (tokens.length === 0) return null
   const hits: ChordHit[] = []
+  const marks: ChordHit[] = []
   for (const { token, col } of tokens) {
     // o token cru vem primeiro: "C7M(9)" não pode perder os parênteses
     if (isChordToken(token) || manualChordTokens?.has(token)) {
       hits.push({ col, symbol: token })
       continue
     }
+    if (SEPARATOR_RE.test(token)) continue
+    if (REPEAT_RE.test(token)) {
+      marks.push({ col, symbol: token })
+      continue
+    }
     // só então tenta remover separadores comuns de linha de acorde: | ( ) ,
     const clean = cleanChordToken(token)
-    if (clean === '' || clean === '|' || clean === '%') continue
+    if (clean === '') continue
     if (!isChordToken(clean) && !manualChordTokens?.has(clean)) return null
     hits.push({ col, symbol: clean })
   }
-  return hits.length > 0 ? hits : null
+  if (hits.length === 0) return null
+  return marks.length > 0 ? { chords: hits, marks } : { chords: hits }
 }
 
 /** Converte ChordPro ([C]texto) em par linha-de-acordes + linha-de-letra. */
-function expandChordPro(line: string): { chordLine: string; lyricLine: string } | null {
-  if (!/\[[A-G][^\]]{0,10}\]/.test(line)) return null
+function expandChordPro(line: string, manualChordTokens?: Set<string>): { chordLine: string; lyricLine: string } | null {
+  // "[Final]" e "[Base]" também começam com letra de nota: só vale se for acorde
+  const inBrackets = [...line.matchAll(/\[([^\]]+)\]/g)].map((x) => x[1])
+  if (!inBrackets.some((t) => isChordToken(t) || manualChordTokens?.has(t))) return null
   let chordLine = ''
   let lyricLine = ''
   const re = /\[([^\]]+)\]|([^[]+)/g
@@ -141,16 +162,28 @@ export function parseCifra(
       continue
     }
 
-    const cp = expandChordPro(line)
+    const inline = INLINE_SECTION_RE.exec(line)
+    if (inline) {
+      const label = (inline[2] ?? inline[3]).trim()
+      const chordLine = ' '.repeat(inline[1].length) + inline[4]
+      const found = isChordToken(label) || manualChordTokens?.has(label) ? null : analyzeChordLine(chordLine, manualChordTokens)
+      if (found) {
+        lines.push({ kind: 'section', text: label, chords: [] })
+        lines.push({ kind: 'chords', text: chordLine, ...found, labeled: true })
+        continue
+      }
+    }
+
+    const cp = expandChordPro(line, manualChordTokens)
     if (cp) {
       const hits = analyzeChordLine(cp.chordLine, manualChordTokens)
-      lines.push({ kind: 'chords', text: cp.chordLine, chords: hits ?? [] })
+      lines.push({ kind: 'chords', text: cp.chordLine, ...(hits ?? { chords: [] }) })
       if (cp.lyricLine.trim()) lines.push({ kind: 'lyrics', text: cp.lyricLine, chords: [] })
       continue
     }
 
     const hits = analyzeChordLine(line, manualChordTokens)
-    if (hits) lines.push({ kind: 'chords', text: line, chords: hits })
+    if (hits) lines.push({ kind: 'chords', text: line, ...hits })
     else lines.push({ kind: 'lyrics', text: line, chords: [] })
   }
 
@@ -170,12 +203,14 @@ const PART_LABEL_RE = /^\s*parte\s+\d+\s*(de|\/)\s*\d+\s*$/i
  *    assim — é cabeçalho de tablatura, não letra);
  *  - é uma linha de acordes sem letra logo abaixo — um lick/riff isolado,
  *    mais próximo de uma indicação de tablatura do que de algo pra cantar.
+ *    Exceção: a linha que já traz o nome da seção ("[Intro] Bm7  E7") fica visível.
  */
 export function isTabLikeLine(lines: CifraLine[], index: number): boolean {
   const line = lines[index]
   if (line.kind === 'tab') return true
   if (PART_LABEL_RE.test(line.text)) return true
   if (line.kind === 'chords') {
+    if (line.labeled) return false
     const next = lines[index + 1]
     return !next || next.kind !== 'lyrics'
   }
@@ -246,14 +281,22 @@ export function guessKeyModeFromSymbols(seq: string[]): KeyGuess | null {
   return { pc, minor: minorCount > majorCount }
 }
 
+/** Acordes e marcas de repetição da linha, na ordem em que aparecem. */
+export function chordLineItems(line: CifraLine): (ChordHit & { mark: boolean })[] {
+  return [
+    ...line.chords.map((c) => ({ ...c, mark: false })),
+    ...(line.marks ?? []).map((c) => ({ ...c, mark: true })),
+  ].sort((a, b) => a.col - b.col)
+}
+
 /**
  * Reconstrói a linha de acordes com símbolos novos, preservando o alinhamento
  * com a letra sempre que o texto novo couber.
  */
 export function renderChordLine(line: CifraLine, mapSymbol: (s: string) => string): string {
   let out = ''
-  for (const hit of line.chords) {
-    const sym = mapSymbol(hit.symbol)
+  for (const hit of chordLineItems(line)) {
+    const sym = hit.mark ? hit.symbol : mapSymbol(hit.symbol)
     let col = hit.col
     if (col < out.length + 1 && out.length > 0) col = out.length + 1
     while (out.length < col) out += ' '

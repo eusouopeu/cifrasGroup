@@ -1,5 +1,5 @@
 import { Fragment, useRef } from 'react'
-import { isTabLikeLine, type CifraLine, type ParsedCifra } from '../cifra/parse'
+import { chordLineItems, isTabLikeLine, type CifraLine, type ParsedCifra } from '../cifra/parse'
 
 /** casas de tolerância antes de um toque virar "arrastou, não é clique" */
 const DRAG_THRESHOLD = 8
@@ -15,14 +15,14 @@ const DRAG_THRESHOLD = 8
 const MAX_CHORD_GAP = 2
 
 /** Posiciona os acordes reconstruindo a linha, respeitando o alinhamento original. */
-function layoutChords(line: CifraLine, map: (s: string) => string): { gap: number; symbol: string; original: string }[] {
-  const out: { gap: number; symbol: string; original: string }[] = []
+function layoutChords(line: CifraLine, map: (s: string) => string): { gap: number; symbol: string; original: string; mark: boolean }[] {
+  const out: { gap: number; symbol: string; original: string; mark: boolean }[] = []
   let cursor = 0
-  for (const hit of line.chords) {
-    const symbol = map(hit.symbol)
+  for (const hit of chordLineItems(line)) {
+    const symbol = hit.mark ? hit.symbol : map(hit.symbol)
     let col = hit.col
     if (col < cursor + 1 && cursor > 0) col = cursor + 1
-    out.push({ gap: Math.min(col - cursor, MAX_CHORD_GAP), symbol, original: hit.symbol })
+    out.push({ gap: Math.min(col - cursor, MAX_CHORD_GAP), symbol, original: hit.symbol, mark: hit.mark })
     cursor = col + symbol.length
   }
   return out
@@ -77,7 +77,7 @@ export function CifraText({ parsed, map, fontSize, hideTabs, onChordClick, highl
               {items.map((it, j) => (
                 <Fragment key={j}>
                   <span className="whitespace-pre">{' '.repeat(Math.max(0, it.gap))}</span>
-                  <button
+                  {it.mark ? <span className="text-dim">{it.symbol}</span> : <button
                     className={`bg-none border-0 p-0 font-inherit text-accent font-bold hover:underline${highlight === it.symbol ? ' bg-[color-mix(in_srgb,var(--accent)_25%,transparent)] rounded-sm' : ''}`}
                     aria-label={`Acorde ${it.symbol}`}
                     onPointerDown={(e) => { downPos.current = { x: e.clientX, y: e.clientY } }}
@@ -88,7 +88,7 @@ export function CifraText({ parsed, map, fontSize, hideTabs, onChordClick, highl
                     }}
                   >
                     {it.symbol}
-                  </button>
+                  </button>}
                 </Fragment>
               ))}
             </div>

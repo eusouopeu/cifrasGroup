@@ -136,3 +136,30 @@ describe('isTabLikeLine', () => {
     expect(isTabLikeLine(p.lines, versoChords)).toBe(false)
   })
 })
+
+describe('linhas de acordes do CifraClub com algo além de acordes', () => {
+  const symbols = (raw: string) => chordSequence(parseCifra(raw))
+
+  it('nome da seção na mesma linha dos acordes vira seção + acordes, sempre visíveis', () => {
+    for (const label of ['[Intro]', '[Final]', 'Intro:']) {
+      const p = parseCifra(`${label} E7M  Gº  G#m7  C#7`)
+      expect(p.lines.map((l) => l.kind)).toEqual(['section', 'chords'])
+      expect(chordSequence(p)).toEqual(['E7M', 'Gº', 'G#m7', 'C#7'])
+      expect(isTabLikeLine(p.lines, 1)).toBe(false)
+    }
+  })
+
+  it('ChordPro começando por acorde continua ChordPro; seção com letra não perde texto', () => {
+    expect(parseCifra('[C] [G]').lines[0].kind).toBe('chords')
+    expect(symbols('[A] G')).toEqual(['A'])
+    expect(parseCifra('[Final] vai embora').lines[0].text).toBe('[Final] vai embora')
+  })
+
+  it('separadores e repetições não derrubam a linha, e a repetição continua no texto', () => {
+    expect(symbols('|: Bm7 - E7 | A7M :|')).toEqual(['Bm7', 'E7', 'A7M'])
+    const p = parseCifra('Bm7  E7  (2x)')
+    expect(chordSequence(p)).toEqual(['Bm7', 'E7'])
+    expect(renderChordLine(p.lines[0], (s) => s)).toBe('Bm7  E7  (2x)')
+    expect(parseCifra('2x').lines[0].kind).toBe('lyrics')
+  })
+})
